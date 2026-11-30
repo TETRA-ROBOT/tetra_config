@@ -462,7 +462,8 @@ collision_monitor:
 docking_server:
   ros__parameters:
     controller_frequency: 50.0
-    initial_perception_timeout: 5.0
+    # 태그 staging 직접 주행(tetra_charging_dock tag_staging_direct_timeout 20 s)도 이 루프 안에서 돈다. 예전 5 s 에 그만큼 더했다
+    initial_perception_timeout: 25.0
     wait_charge_timeout: 5.0
     dock_approach_timeout: 30.0
     undock_linear_tolerance: 0.05
@@ -540,13 +541,22 @@ docking_server:
       heading_priority_near: 0.15
       heading_priority_far: 0.30
 
-      # 태그가 보이면 태그 정면 축 위 staging 으로 Nav2 주행한 뒤 직선 접근. 0.75 m 면 카메라-태그 약 1.03 m (태그 약 59 px)
+      # 태그가 보이면 태그 정면 축 위 staging 으로 간 뒤(아래 tag_staging_direct) 직선 접근. 0.75 m 면 카메라-태그 약 1.03 m (태그 약 59 px)
       tag_staging: true
       tag_staging_distance: 0.75
       tag_staging_distance_min: 0.45
       tag_staging_distance_max: 0.95
       camera_info_topic: "/camera1/color/camera_info"
       tag_size: 0.1
+      # 태그 staging 직접 주행: 태그가 보이면 staging 까지 Nav2(map·AMCL) 대신 플러그인이 odom 으로 몬다 (tetra_docking src/direct_staging.cpp).
+      # 제자리 회전 → 직진(0.5 m 안 바로 뒤면 후진) → 제자리 회전이고, 자리·방향 허용은 tag_staging_skip_lateral/yaw 다.
+      # 경로는 도킹 제어기와 같은 local costmap 으로 매 주기 보고 막히면 서서 기다린다. 처음부터 막혔거나 max_distance 보다 멀면 예전처럼 Nav2 로 간다.
+      # 켜면 staging 은 tag_staging_frame 과 상관없이 odom(fixed_frame) 이다. timeout 안에 못 서면 905 (위 initial_perception_timeout 에 포함)
+      tag_staging_direct: true
+      tag_staging_direct_linear_speed: 0.15
+      tag_staging_direct_angular_speed: 0.4
+      tag_staging_direct_timeout: 20.0
+      tag_staging_direct_max_distance: 1.0
 
     controller:
       # 접근 속도 v = clamp(v_linear_max * r / slowdown_radius, v_linear_min, v_linear_max), r = 도크 자세까지 남은 거리 + 0.25 m

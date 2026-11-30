@@ -98,3 +98,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
      depth_image_proc `point_cloud_xyz_node` 가 `/camera/depth/image_rect_raw`(16UC1 mm)와 옆의 `/camera/depth/camera_info` 를 받는다 (image_transport 규칙이라 camera_info_rect 로 못 바꾼다. fx·cx 차이 0.2 % 안).
      `camera_depth_frame` 은 드라이버가 `camera_link` 아래 광학 프레임으로 static TF 를 낸다. 구독자가 없으면 깊이도 구독하지 않는다. MoveIt 장애물 인식이 쓴다.
      **Nav2 에는 넣지 않는다**: 팔 끝에 달려 팔과 같이 움직이고(팔 TF 지연만큼 점이 흔들림) 로봇 몸체·팔·짐을 장애물로 본다.
+14. **태그 staging 직접 주행** (`tag_staging_direct`, 2026-12-01): `params/navigation_{m,mh,edu,sm,h}.yaml` 의 `tetra_charging_dock` 은 태그가 보이면
+    staging 까지 Nav2(NavigateToPose, map·AMCL) 대신 플러그인이 odom 으로 직접 몬다 (tetra_util `tetra_docking/src/direct_staging.cpp`).
+    이 주행은 도킹 서버의 초기 인식 루프 안에서 돌아서 `initial_perception_timeout` 을 예전 값 + `tag_staging_direct_timeout`(20 s)으로 늘렸다
+    (M 35 → 55, 나머지 5 → 25). 그래서 태그가 처음부터 안 보여 Nav2 로 staging 에 간 경우에도 태그 탐색이 예전보다 오래(최대 이 시간) 돈다.
+    끄려면 `tag_staging_direct: false` 와 예전 `initial_perception_timeout` 으로 되돌린다.

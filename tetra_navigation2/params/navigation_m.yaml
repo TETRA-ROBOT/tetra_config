@@ -433,7 +433,8 @@ docking_server:
   ros__parameters:
     controller_frequency: 50.0
     # 태그 탐색(+-20도 왕복, 약 28초)이 끝날 만큼 기다린다
-    initial_perception_timeout: 35.0
+    # 태그 staging 직접 주행(tetra_charging_dock tag_staging_direct_timeout 20 s)도 이 루프 안에서 돈다. 예전 35 s 에 그만큼 더했다
+    initial_perception_timeout: 55.0
     wait_charge_timeout: 5.0
     dock_approach_timeout: 30.0
     undock_linear_tolerance: 0.05
@@ -529,6 +530,15 @@ docking_server:
       tag_search_speed: 0.05
       camera_info_topic: "/camera/camera_info"
       tag_size: 0.1
+      # 태그 staging 직접 주행: 태그가 보이면 staging 까지 Nav2(map·AMCL) 대신 플러그인이 odom 으로 몬다 (tetra_docking src/direct_staging.cpp).
+      # 제자리 회전 → 직진(0.5 m 안 바로 뒤면 후진) → 제자리 회전이고, 자리·방향 허용은 tag_staging_skip_lateral/yaw 다.
+      # 경로는 도킹 제어기와 같은 local costmap 으로 매 주기 보고 막히면 서서 기다린다. 처음부터 막혔거나 max_distance 보다 멀면 예전처럼 Nav2 로 간다.
+      # 켜면 staging 은 tag_staging_frame 과 상관없이 odom(fixed_frame) 이다. timeout 안에 못 서면 905 (위 initial_perception_timeout 에 포함)
+      tag_staging_direct: true
+      tag_staging_direct_linear_speed: 0.15
+      tag_staging_direct_angular_speed: 0.4
+      tag_staging_direct_timeout: 20.0
+      tag_staging_direct_max_distance: 1.0
 
     tetra_lift_load_dock:
       plugin: 'tetra_docking::TetraLiftDock'
