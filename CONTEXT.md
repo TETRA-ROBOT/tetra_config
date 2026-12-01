@@ -93,7 +93,11 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
      높이 0.1~2.0 m(odom 기준, 그 아래는 바닥), 표시 3 m, 지우는 절두체 0.4~3 m(D455 87°x58°), 복셀 5 cm·점 2 개 이상, decay 3 s(시야 안에서는 가속 5 로 약 1 s).
      전역에도 둔 이유: RPP 는 장애물 앞에서 멈추기만 하고 계획기는 전역 costmap 만 보므로, 전역에 없으면 같은 길을 다시 준다.
      collision_monitor 에는 넣지 않았다: 시간 필터가 없어 깊이 잡음 한 번에 급정지하고, 낮은 장애물은 RPP 충돌 검사(1 s 앞)가 costmap 으로 막는다.
-     도킹: 카메라가 충전기 몸체를 장애물로 볼 수 있으나 도크 0.45 m 안은 충돌 검사에서 빠진다 (`dock_collision_threshold`). 실기에서 도킹을 다시 확인한다.
+     STVL 은 원래 토픽이 아니라 `/camera1/depth/color/points_nav` 를 본다: 브링업의 `realsense_nav_cloud_filter`(pcl_ros PassThrough, `bringup_common.realsense_nav_cloud_node`)가
+     광학축 깊이 0.4 m(= 지우는 절두체 min_z) 안쪽 점을 뺀다. 원래 토픽을 보던 11-25 ~ 12-01 에는 도킹 마지막 구간에서 카메라가 충전기에 0.3 m 까지 다가가
+     그 거리의 잘못된 깊이가 충전기 앞 빈 바닥에 찍혔고(지우는 절두체 밖이라 3 s 남음), 도킹 제어기 충돌 검사가 도크 자세 0.26 m 앞에서 멈췄다
+     (도킹 10번 중 실패 5번 모두 'Collision detected', 그 전 25번은 0번). 관제 지도 3D 점구름·MoveIt 은 원래 토픽을 그대로 본다.
+     `nomap_navigation_mh.yaml`(3D)은 아직 원래 토픽이다. 0.4 m 안쪽 장애물은 그 전에(멀 때) 찍힌 것과 라이다로 본다.
    - **Autonics 팔 카메라** (`/camera/depth/points`, 프레임 `camera_depth_frame`): MH 브링업 인자 `autonics_pointcloud`(기본 true, `use_autonics_rgbd` 일 때만).
      depth_image_proc `point_cloud_xyz_node` 가 `/camera/depth/image_rect_raw`(16UC1 mm)와 옆의 `/camera/depth/camera_info` 를 받는다 (image_transport 규칙이라 camera_info_rect 로 못 바꾼다. fx·cx 차이 0.2 % 안).
      `camera_depth_frame` 은 드라이버가 `camera_link` 아래 광학 프레임으로 static TF 를 낸다. 구독자가 없으면 깊이도 구독하지 않는다. MoveIt 장애물 인식이 쓴다.

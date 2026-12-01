@@ -22,6 +22,7 @@ from bringup_common import (  # noqa: E402
     joint_state_publisher_node,
     joystick_node,
     realsense_apriltag_node,
+    realsense_nav_cloud_node,
     realsense_pointcloud_arguments,
     robot_pose_publisher_node,
     robot_state_publisher_node,
@@ -360,6 +361,10 @@ def generate_launch_description():
                 launch_arguments=realsense_pointcloud_arguments(LaunchConfiguration('realsense_pointcloud')).items(),
                 condition=IfCondition(LaunchConfiguration('use_realsense')),
             ),
+            # Nav2 STVL 장애물용: 카메라가 못 재는 0.4 m 안쪽 점을 뺀 구름 (bringup_common.realsense_nav_cloud_node)
+            realsense_nav_cloud_node(condition=IfCondition(PythonExpression([
+                "'", LaunchConfiguration('use_realsense'), "' == 'true' and '",
+                LaunchConfiguration('realsense_pointcloud'), "' == 'true'"]))),
 
             # apriltag_ros: 공용 apriltag_detection.launch.py 는 M 의 USB 카메라(/camera/image_raw)를 구독해 MH 의 RealSense 영상을 받지 못한다.
             # 예전 MH(ros2_ws)와 같이 RealSense 컬러 영상에서 36h11, 0.1 m 태그를 찾는다 (도킹 플러그인이 이 태그 TF 를 쓴다)

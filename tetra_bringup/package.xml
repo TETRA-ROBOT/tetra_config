@@ -27,6 +27,8 @@
   <exec_depend>apriltag_ros</exec_depend>
   <exec_depend>sick_scan_xd</exec_depend>
   <exec_depend>realsense2_camera</exec_depend>
+  <!-- Nav2 장애물용 RealSense 점구름에서 가까운 점을 뺀다 (bringup_common.realsense_nav_cloud_node, MH) -->
+  <exec_depend>pcl_ros</exec_depend>
   <exec_depend>cyglidar_d2_ros2</exec_depend>
   <exec_depend>laser_filters</exec_depend>
   <exec_depend>dual_laser_merger</exec_depend>

@@ -269,6 +269,41 @@ def realsense_pointcloud_arguments(enable: SomeSubstitutionsType = 'true') -> Di
     }
 
 
+# Nav2 장애물용 RealSense 점구름 (realsense_nav_cloud_node). navigation_mh.yaml STVL realsense_cloud 가 이 토픽을 본다
+REALSENSE_NAV_CLOUD_TOPIC = '/camera1/depth/color/points_nav'
+# 이보다 가까운 깊이(광학축 z)는 Nav2 장애물로 표시하지 않는다. STVL 이 지우는 절두체의 최소 거리(navigation_mh.yaml min_z)와 같게 둔다:
+# 그 안쪽에 찍힌 점은 지울 수도 없어 시야를 벗어날 때까지(voxel_decay 3 s) 남는다
+REALSENSE_NAV_MIN_DEPTH_M = 0.4
+
+
+def realsense_nav_cloud_node(condition: Optional[object] = None) -> Node:
+    """RealSense 점구름에서 카메라가 잴 수 없는 가까운 점을 뺀 Nav2 장애물용 구름을 낸다 (pcl_ros PassThrough).
+
+    D455 는 0.4 m 안쪽 깊이를 제대로 재지 못한다. 도킹 마지막 구간에서 카메라가 충전기에 0.3 m 까지 다가가면 그 거리의
+    잘못된 깊이가 충전기 앞 빈 바닥에 장애물로 찍혀, 도킹 제어기의 충돌 검사가 멈췄다 (실기 MH 2026-11-30 ~ 12-01:
+    STVL 을 넣은 11-25 뒤 도킹 10번 중 실패 5번이 모두 'Collision detected', 그 전 25번은 0번).
+    관제 지도 3D 점구름·MoveIt 은 원래 토픽(/camera1/depth/color/points)을 그대로 본다.
+    받는 쪽(Nav2)이 없으면 입력도 구독하지 않는다 (pcl_ros Filter 의 지연 구독).
+    """
+    return Node(
+        package='pcl_ros',
+        executable='filter_passthrough_node',
+        name='realsense_nav_cloud_filter',
+        output='screen',
+        parameters=[{
+            # 점구름 프레임은 camera1_depth_optical_frame 이라 z 가 깊이다
+            'filter_field_name': 'z',
+            'filter_limit_min': REALSENSE_NAV_MIN_DEPTH_M,
+            # 먼 쪽은 드라이버 clip_distance(4 m)가 이미 자른다 (PassThrough 기본 최대 1 m 를 덮는다)
+            'filter_limit_max': 10.0,
+            'filter_limit_negative': False,
+            'keep_organized': False,
+        }],
+        remappings=[('input', '/camera1/depth/color/points'), ('output', REALSENSE_NAV_CLOUD_TOPIC)],
+        condition=condition,
+    )
+
+
 def depth_point_cloud_xyz_node(
     depth_image_topic: str,
     points_topic: str,

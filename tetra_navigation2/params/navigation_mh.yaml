@@ -160,7 +160,9 @@ local_costmap:
         observation_sources: realsense_cloud
         realsense_cloud:
           data_type: "PointCloud2"
-          topic: /camera1/depth/color/points
+          # 브링업이 카메라 최소 거리(0.4 m = 아래 min_z) 안쪽 점을 뺀 구름 (bringup_common.realsense_nav_cloud_node).
+          # 원래 토픽은 도킹 마지막 구간에서 충전기 0.3 m 앞의 잘못된 깊이를 장애물로 찍어 도킹 충돌 검사가 멈췄다 (2026-12-01)
+          topic: /camera1/depth/color/points_nav
           marking: true
           clearing: true
           # 표시 거리 3 m (D455 오차 3 m 약 6 cm, 4 m 넘는 깊이는 드라이버 clip_distance 로 버린다)
@@ -249,7 +251,9 @@ global_costmap:
         observation_sources: realsense_cloud
         realsense_cloud:
           data_type: "PointCloud2"
-          topic: /camera1/depth/color/points
+          # 브링업이 카메라 최소 거리(0.4 m = 아래 min_z) 안쪽 점을 뺀 구름 (bringup_common.realsense_nav_cloud_node).
+          # 원래 토픽은 도킹 마지막 구간에서 충전기 0.3 m 앞의 잘못된 깊이를 장애물로 찍어 도킹 충돌 검사가 멈췄다 (2026-12-01)
+          topic: /camera1/depth/color/points_nav
           marking: true
           clearing: true
           obstacle_range: 3.0
