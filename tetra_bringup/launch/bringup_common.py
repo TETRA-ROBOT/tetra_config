@@ -10,8 +10,9 @@ apriltag 의 undistort_corners 가 tetra_bringup_m 에만 들어가고, 같은 �
 import os
 from typing import Dict, List, Optional
 
-from ament_index_python.packages import get_package_share_directory
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+from launch import Action
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.some_substitutions_type import SomeSubstitutionsType
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
@@ -316,17 +317,33 @@ def realsense_nav_cloud_node(condition: Optional[object] = None) -> Node:
     )
 
 
+def _package_installed(package: str) -> bool:
+    try:
+        get_package_share_directory(package)
+        return True
+    except PackageNotFoundError:
+        return False
+
+
 def depth_point_cloud_xyz_node(
     depth_image_topic: str,
     points_topic: str,
     name: str,
     condition: Optional[object] = None,
-) -> Node:
+) -> Action:
     """깊이 영상(16UC1 mm 또는 32FC1 m)과 같은 폴더의 camera_info 로 점구름(xyz)을 만든다 (depth_image_proc point_cloud_xyz).
 
     camera_info 는 image_transport 규칙대로 영상 토픽 옆의 camera_info 를 받는다 (remap 으로 바꿀 수 없다).
     구독자가 없으면 깊이 영상도 구독하지 않는다 (depth_image_proc 의 지연 연결).
+    depth_image_proc 가 없으면 경고만 남기고 이 노드를 뺀다: 없는 패키지 하나로 브링업 전체가 "package not found" 로 멈췄다.
+    package.xml 에 넣지 않은 까닭: 넣으면 그 패키지가 없는 로봇의 현장 업데이트가 rosdep 검사에서 멈춘다 (sudo 로 설치해야 함).
     """
+    if not _package_installed('depth_image_proc'):
+        return LogInfo(
+            msg=f'depth_image_proc 가 없어 {name}({points_topic}) 를 띄우지 않습니다. '
+                'sudo apt install ros-jazzy-depth-image-proc 로 설치하세요',
+            condition=condition,
+        )
     return Node(
         package='depth_image_proc',
         executable='point_cloud_xyz_node',
@@ -335,4 +352,25 @@ def depth_point_cloud_xyz_node(
         parameters=[{'queue_size': 2}],
         remappings=[('image_rect', depth_image_topic), ('points', points_topic)],
         condition=condition,
+    )
+
+
+def model_bringup_include(model: str) -> IncludeLaunchDescription:
+    """모델의 2D 브링업(tetra_bringup_<model>.launch.py) 전체. 명령줄 인자는 그대로 그 런치에 간다.
+
+    3D 브링업이 이것에 MID-360 만 더한다. 예전 3D 브링업은 2D 를 복사한 뒤 갈라져
+    MH 에 뒤 라이다·dual_laser_merger·herkulex 가 없고(collision_monitor 가 늘 정지, AMCL 스캔 없음),
+    SM 에 R270 대신 SICK·Cyglidar 를 띄우고, 모두 web_video_server 가 없었다.
+    """
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('tetra_bringup'), 'launch', f'tetra_bringup_{model}.launch.py')),
+    )
+
+
+def livox_mid360_include() -> IncludeLaunchDescription:
+    """Livox MID-360 3D 라이다 (/livox/lidar, 프레임 livox_frame). 3D 매핑 엔진(RTAB-Map 리복스·LIO-SAM)이 쓴다."""
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('livox_ros_driver2'), 'launch_ROS2', 'MID360_launch.py')),
     )

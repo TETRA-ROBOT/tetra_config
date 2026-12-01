@@ -1,44 +1,41 @@
 from launch import LaunchDescription
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import DeclareLaunchArgument, OpaqueFunction, TimerAction, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, TimerAction, IncludeLaunchDescription
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 
 import os
-import rclpy
-from rclpy.node import Node as RclpyNode
-from rtabmap_msgs.srv import PublishMap
+
+# 위치추정이 띄우는 Nav2 의 기본 파라미터 (모델 YAML 이 없을 때). 3D 브링업("3d" 모델)은 S 몸체다
+FALLBACK_NAV_MODEL = 's'
 
 
-def call_publish_map_service(context):
-    rclpy.init()
-    node = RclpyNode('publish_map_client')
+def publish_map_once() -> ExecuteProcess:
+    """위치추정 시작 뒤 저장된 지도를 한 번 /map 으로 낸다.
 
-    client = node.create_client(PublishMap, '/rtabmap/publish_map')
+    예전에는 런치 프로세스 안에서 rclpy 를 init 하고 최대 20 초 막히는 서비스 호출을 했다 (그동안 런치가 다른 일을 못 했다).
+    """
+    return ExecuteProcess(
+        cmd=['ros2', 'service', 'call', '/rtabmap/publish_map', 'rtabmap_msgs/srv/PublishMap',
+             '{global_map: true, optimized: false, graph_only: false}'],
+        output='screen',
+    )
 
-    if not client.wait_for_service(timeout_sec=10.0):
-        node.get_logger().error('Service /rtabmap/publish_map not available')
-        rclpy.shutdown()
-        return []
 
-    request = PublishMap.Request()
-    request.global_map = True
-    request.optimized = False
-    request.graph_only = False
+def nav_params_for(robot_model: str) -> tuple:
+    """위치추정 Nav2 가 쓸 navigation_<model>.yaml.
 
-    future = client.call_async(request)
-    rclpy.spin_until_future_complete(node, future, timeout_sec=10.0)
-
-    if future.result() is not None:
-        node.get_logger().info('PublishMap service called successfully')
-    else:
-        node.get_logger().error('Failed to call PublishMap service')
-
-    node.destroy_node()
-    rclpy.shutdown()
-
-    return []
+    예전에는 모델과 상관없이 navigation_s.yaml 이라 H·MH 에서 라이다 토픽·footprint 가 맞지 않았다.
+    robot_model 인자 → robot.env TETRA_ROBOT_MODEL → S 순 (tetra_lio_sam 과 같은 규칙)
+    """
+    model = (robot_model or os.environ.get('TETRA_ROBOT_MODEL', '') or FALLBACK_NAV_MODEL).strip().lower()
+    params_dir = os.path.join(get_package_share_directory('tetra_navigation2'), 'params')
+    params_file = os.path.join(params_dir, f'navigation_{model}.yaml')
+    if os.path.isfile(params_file):
+        return params_file, None
+    fallback = os.path.join(params_dir, f'navigation_{FALLBACK_NAV_MODEL}.yaml')
+    return fallback, f'navigation_{model}.yaml 이 없어 navigation_{FALLBACK_NAV_MODEL}.yaml 로 주행을 띄웁니다'
 
 
 # 센서마다 다른 값. livox 는 예전 값 그대로다 (3D 브링업 MID360).
@@ -64,7 +61,6 @@ def launch_setup(context, *args, **kwargs):
     use_sim_time_str = LaunchConfiguration('use_sim_time').perform(context).lower()
     use_sim_time = (use_sim_time_str == 'true')
     lidar_topic = LaunchConfiguration('lidar_topic').perform(context)
-    imu_topic = LaunchConfiguration('imu_topic').perform(context)
     sensor = LaunchConfiguration('sensor').perform(context)
     if sensor not in SENSOR_PROFILES:
         raise RuntimeError(f"unknown sensor '{sensor}' (livox | realsense)")
@@ -187,17 +183,15 @@ def launch_setup(context, *args, **kwargs):
     ]
 
     if mapping == 'false':
-        # Call PublishMap after 2 seconds...
-        publish_map_timer = TimerAction(
-            period= 5.0,
-            actions=[
-                OpaqueFunction(function=call_publish_map_service),
-                rtabmap_rviz2,
-                ]
-        )
-        actions.append(publish_map_timer)
+        # rtabmap 이 뜬 뒤 저장된 지도를 한 번 낸다. RViz 는 화면 없는 로봇에서 늘 띄우지 않는다 (rviz:=true 일 때만)
+        timer_actions = [publish_map_once()]
+        if LaunchConfiguration('rviz').perform(context).lower() == 'true':
+            timer_actions.append(rtabmap_rviz2)
+        actions.append(TimerAction(period=5.0, actions=timer_actions))
 
-        # tetra_navigation2 launch...
+        params_file, fallback_note = nav_params_for(LaunchConfiguration('robot_model').perform(context))
+        if fallback_note:
+            actions.append(LogInfo(msg=fallback_note))
         nav2_launch = IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(
@@ -207,7 +201,8 @@ def launch_setup(context, *args, **kwargs):
                 )
             ),
             launch_arguments={
-                'use_sim_time': use_sim_time_str
+                'use_sim_time': use_sim_time_str,
+                'params_file': params_file,
             }.items()
         )
         actions.append(nav2_launch)
@@ -221,7 +216,9 @@ def generate_launch_description():
         DeclareLaunchArgument('lidar_topic', default_value='/livox/lidar'),
         # 웹 관제는 RealSense 점구름이 나오면 sensor:=realsense lidar_topic:=/camera1/depth/color/points 로 띄운다 (launch-plan.ts)
         DeclareLaunchArgument('sensor', default_value='livox', description='livox | realsense'),
-        DeclareLaunchArgument('imu_topic', default_value='/imu/data'),
+        # 위치추정 Nav2 의 navigation_<model>.yaml. 비우면 robot.env TETRA_ROBOT_MODEL, 그것도 없으면 s
+        DeclareLaunchArgument('robot_model', default_value='', description='m | h | mh | s | sm | edu'),
+        DeclareLaunchArgument('rviz', default_value='false', description='위치추정 때 RViz 를 띄운다'),
         DeclareLaunchArgument('mapping', default_value='true', description='true: mapping, false: localization'),
         DeclareLaunchArgument('db_name', default_value='rtabmap', description='Name of the .db file without extension'),
         OpaqueFunction(function=launch_setup),

@@ -1,4 +1,5 @@
-"""3D 주행 (공용, tetra_3d_bringup = "3d" 모델). 기본 파라미터는 3D 기준 모델인 S 의 것을 쓴다
+"""3D 주행 (모든 모델 공용). tetra_rtabmap.launch.py 위치추정이 모델의 navigation_<model>.yaml 을 params_file 로 넘긴다.
+기본값(S)은 직접 띄울 때만 쓴다. 예전 모델별 tetra_3d_navigation_{mh,s,sm}.launch.py 는 params_file 만 달라 지웠다
 
 지도 → odom 은 RTAB-Map 위치추정이 준다 (tetra_rtabmap.launch.py mapping:=false 가 include). 여기서는 AMCL 없이 Nav2 주행부만 띄운다.
 가상벽은 API 가 발행하는 /Local_virtual_wall, /Global_virtual_wall 을 costmap 장애물 레이어가 직접 읽는다.
