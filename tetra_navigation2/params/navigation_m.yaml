@@ -116,7 +116,9 @@ local_costmap:
           topic: /Local_virtual_wall
           data_type: PointCloud2
           max_obstacle_height: 2.0
-          clearing: True
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
+          clearing: False
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
@@ -230,7 +232,9 @@ global_costmap:
           topic: /Global_virtual_wall
           data_type: PointCloud2
           max_obstacle_height: 2.0
-          clearing: True
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
+          clearing: False
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0

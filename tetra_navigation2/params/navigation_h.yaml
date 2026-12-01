@@ -99,7 +99,9 @@ local_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan virtual_obstacle_source scan_b
+        # 앞(scan=/scan_filtered_1)·뒤(scan2=/scan_filtered_2) SICK 둘 다. 예전 scan_b 는 정의가 없어 없는 토픽 /scan_b 를 구독했고
+        # 뒤 라이다가 지역 costmap 에 빠져 RPP·도킹 충돌 검사가 뒤쪽을 보지 못했다 (MH 와 같은 수정)
+        observation_sources: scan scan2 virtual_obstacle_source
         scan:
           topic: /scan_filtered_1 #/scan
           max_obstacle_height: 2.0
@@ -124,7 +126,9 @@ local_costmap:
           topic: /Local_virtual_wall
           data_type: PointCloud2
           max_obstacle_height: 2.0
-          clearing: True
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
+          clearing: False
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
@@ -228,7 +232,9 @@ global_costmap:
           topic: /Global_virtual_wall
           data_type: PointCloud2
           max_obstacle_height: 2.0
-          clearing: True
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
+          clearing: False
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
