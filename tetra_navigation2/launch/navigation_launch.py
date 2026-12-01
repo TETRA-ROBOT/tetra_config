@@ -172,9 +172,12 @@ def generate_launch_description():
         description='the name of conatiner that nodes will load in if use composition',
     )
 
+    # 노드 하나가 죽으면 lifecycle bond 로 Nav2 전체가 내려가고 다시 뜨지 않았다 (관제는 주행이 멈춘 이유를 모름).
+    # 다시 띄우면 Jazzy lifecycle_manager(attempt_respawn_reconnection 기본 true)가 그 노드를 다시 활성화한다.
+    # 관제가 Nav2 를 내릴 때(런치 종료)는 respawn 하지 않는다
     declare_use_respawn_cmd = DeclareLaunchArgument(
         'use_respawn',
-        default_value='False',
+        default_value='True',
         description='Whether to respawn if a node crashes. Applied when composition is disabled.',
     )
 
@@ -191,6 +194,11 @@ def generate_launch_description():
     declare_log_level_cmd = DeclareLaunchArgument(
         'log_level', default_value='info', description='log level'
     )
+    # controller_server 는 제어 주기 경고를 초마다 내 ~/.ros/log 의 로그 하나가 1.4 GB 까지 컸다. 그래서 기본은 error 다.
+    # 주행 문제를 볼 때만 controller_log_level:=warn 으로 띄운다
+    declare_controller_log_level_cmd = DeclareLaunchArgument(
+        'controller_log_level', default_value='error', description='controller_server log level'
+    )
 
     load_nodes = GroupAction(
         condition=IfCondition(PythonExpression(['not ', use_composition])),
@@ -203,7 +211,7 @@ def generate_launch_description():
                 respawn=use_respawn,
                 respawn_delay=2.0,
                 parameters=[configured_params, controller_params],
-                arguments=['--ros-args', '--log-level', 'error'],
+                arguments=['--ros-args', '--log-level', LaunchConfiguration('controller_log_level')],
                 remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
             ),
             Node(
@@ -407,6 +415,7 @@ def generate_launch_description():
     ld.add_action(declare_container_name_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_controller_log_level_cmd)
     ld.add_action(declare_controller_cmd)
     ld.add_action(declare_planner_cmd)
     ld.add_action(OpaqueFunction(

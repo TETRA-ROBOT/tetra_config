@@ -56,7 +56,12 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
 8. **주행 BT 와 복구 동작**: Jazzy bt_navigator 는 `navigate_to_pose.bt_xml_filename` 을 읽지 않는다. BT 는 반드시 `default_nav_to_pose_bt_xml`·`default_nav_through_poses_bt_xml` 로 준다
    (예전 `~/ros2_ws/...` 경로는 무시돼 Nav2 기본 BT 의 Spin 1.57 rad·BackUp 0.3 m 복구가 돌았고, H 가 후진하다 뒤쪽 안테나가 부서졌다).
    EDU 를 뺀 모든 모델은 `behavior_trees/navigate_*_w_replanning_and_recovery.xml`(기본 BT 에서 Spin·BackUp 제거: costmap 초기화·대기만)을 쓴다. EDU 는 `_edu.xml`(BackUp 만 제거).
-   H·MH·M·S·SM collision_monitor 는 정지(stop) 다각형과 감속 다각형을 따로 둔다 (H 만 라이다 자기검출 없음을 실기 확인, M·S·SM 은 미검증).
+   H·MH·M·S·SM·EDU collision_monitor 는 정지(stop) 다각형과 감속 다각형을 따로 둔다 (H 만 라이다 자기검출 없음을 실기 확인, M·S·SM·EDU 는 미검증).
+   SM·EDU 는 같은 차체(메시 x -0.350~0.142, y ±0.230)라 footprint·정지 다각형이 같다 (2026-12-02, 예전 S 복사값은 뒤 3.2 cm·좌우 1.5 cm 작았다).
+   velocity_polygon 의 속도 구간은 빈틈없이 덮는다: 덮지 않는 속도에서는 직전 다각형이 남고 "Velocity is not covered" 경고가 난다. SM 은 뒤 센서가 없어 MPPI `vx_min: 0.0`.
+   모든 모델 YAML 에 `docking_server` 섹션이 있어야 한다 (navigation_launch.py 가 늘 띄움. 없으면 Nav2 전체가 활성화되지 않는다. S 는 2026-12-02 에 SM 구성으로 넣음, 도크 기하는 S 실기에서 다시 잰다).
+   가상벽(virtual_obstacle_source)은 모든 모델에서 `clearing: False` 다 (map 원점에서 광선을 그어 라이다 장애물을 지웠다). 벽을 지우면 관제가 costmap 을 비운다.
+   `navigation_launch.py` 는 `use_respawn` 기본 True (죽은 노드를 다시 띄우면 lifecycle_manager 가 다시 활성화), controller_server 로그는 `controller_log_level`(기본 error, 제어 주기 경고로 로그가 1.4 GB 까지 컸다).
    H footprint 는 뒤쪽 안테나(7 cm)까지 넣어 뒤 끝이 -0.504 m 다. 장착물이 차체 밖으로 나오면 footprint 와 정지 다각형을 같이 늘린다.
 9. **MH EKF·라이다 합치기** (2026-11-24 맵핑 품질 분석): `ekf_mh.yaml` 은 H 와 같게 바퀴 x·y 변화량(differential)만 받고 회전은 IMU 자이로가 맡는다(60 Hz).
    예전에는 바퀴 yaw 를 절대값으로 받고 `/odom` 공분산이 0 이라 EKF 가 바퀴 방향을 그대로 따라, 회전 때 미끄럼만큼 지도 바깥 벽이 0.3~0.5 m 어긋나고 이중으로 그려졌다.
@@ -123,6 +128,10 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.
       녹화 20 초(정지 상태)로 네 센서를 모두 받고 서브맵을 만드는 것까지 확인했다. 실제 매핑 품질은 실기로 아직 보지 않았다.
     - LIO-SAM(`tetra_lio_sam`): 리복스 전용. 관제는 리복스 점구름이 있을 때만 고르게 한다.
+    - RTAB-Map 위치추정(`mapping:=false`)은 `tetra_3d_navigation.launch.py` 로 Nav2 를 띄우며 `robot_model:=`(관제가 넘김 → robot.env TETRA_ROBOT_MODEL → s)의
+      `navigation_<model>.yaml` 을 쓴다 (예전에는 모델과 상관없이 S 값). RViz 는 `rviz:=true` 일 때만. 모델별 `tetra_3d_navigation_{mh,s,sm}.launch.py` 는 지웠다.
+    - 3D 브링업(`tetra_3d_bringup[_mh|_s|_sm].launch.py`)은 그 모델의 2D 브링업 + Livox MID-360 이다 (`bringup_common.model_bringup_include`·`livox_mid360_include`).
+      예전 복사본은 MH 에 뒤 라이다·merger·herkulex 가, 모두에 web_video_server 가 없었고 SM 은 R270 대신 SICK·Cyglidar 를 띄웠다. 3D 에만 필요한 것은 3D 파일에 더한다.
 17. **LIO-SAM 매핑** (`tetra_lio_sam`, 2026-12-01, 16번의 LIO-SAM 엔진): 실제 MID-360 으로 돌려 본 적이 없다. 합성 데이터(방·기둥, 4줄 스캔, IMU, 미끄러지는 odom)로 연결만 확인했다.
     - 흐름: `/livox/lidar` → `livox_cloud_converter` → `/lio_sam/points` → LIO-SAM 4 노드(`tetra_dependency/LIO-SAM`, + `/imu/data`) → `/lio_sam/mapping/odometry`
       → `lio_sam_map_bridge`(`map_odom_bridge`) → TF `map→odom` → `tetra_grid_mapper`(2D 스캔) → `/map`. 인자 `lidar_topic`·`imu_topic`·`scan_topic`(기본 /scan, H·MH 는 /scan_merge)·`use_sim_time`·`robot_model`.
