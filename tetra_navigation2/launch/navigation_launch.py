@@ -14,10 +14,14 @@
 
 import os
 
+import yaml
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, SetEnvironmentVariable
+from launch.actions import (
+    DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction, SetEnvironmentVariable,
+    SetLaunchConfiguration,
+)
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PythonExpression
@@ -25,6 +29,47 @@ from launch_ros.actions import LoadComposableNodes, SetParameter
 from launch_ros.actions import Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
 from nav2_common.launch import RewrittenYaml
+
+
+# 관리자 설정 → 주행 설정에서 고른 경로 추적 제어기·전역 경로 계획기 (관제 API 가 controller:=, planner:= 로 넘긴다).
+# params/algorithms/<kind>_<id>[_<model>].yaml 을 모델 YAML 위에 덧씌운다. 플러그인 이름(FollowPath·GridBased)은 그대로라
+# BT·경로 지정 주행·관제의 속도 파라미터 넣기가 바뀌지 않는다. 고른 플러그인이 모델 YAML 과 같으면 모델 튜닝값을 그대로 쓴다
+_ALGORITHM_TARGETS = (
+    ('controller', 'controller_server', 'FollowPath'),
+    ('planner', 'planner_server', 'GridBased'),
+)
+
+
+def _yaml_plugin(params: dict, server: str, plugin_id: str) -> str:
+    return str(((params.get(server) or {}).get('ros__parameters') or {}).get(plugin_id, {}).get('plugin', ''))
+
+
+def _resolve_algorithm_params(context, algorithms_dir: str):
+    """<kind>_params_file 을 정한다: 덧씌울 알고리즘 파일, 없거나 모델과 같으면 none.yaml"""
+    params_path = LaunchConfiguration('params_file').perform(context)
+    with open(params_path, encoding='utf-8') as base_file:
+        base = yaml.safe_load(base_file) or {}
+    # navigation_mh.yaml -> mh. 모델에 맞춘 파일(controller_mppi_mh.yaml)이 있으면 공용 파일보다 먼저 쓴다
+    stem = os.path.splitext(os.path.basename(params_path))[0]
+    model = stem[len('navigation_'):] if stem.startswith('navigation_') else ''
+    actions = []
+    for kind, server, plugin_id in _ALGORITHM_TARGETS:
+        choice = LaunchConfiguration(kind).perform(context).strip()
+        chosen = os.path.join(algorithms_dir, 'none.yaml')
+        if choice and choice != 'default':
+            candidates = [os.path.join(algorithms_dir, f'{kind}_{choice}_{model}.yaml'),
+                          os.path.join(algorithms_dir, f'{kind}_{choice}.yaml')]
+            found = next((path for path in candidates if os.path.isfile(path)), None)
+            if found is None:
+                print(f'[navigation_launch] unknown {kind} "{choice}", keeping {params_path}')
+            else:
+                with open(found, encoding='utf-8') as override_file:
+                    override = yaml.safe_load(override_file) or {}
+                if _yaml_plugin(override, server, plugin_id) != _yaml_plugin(base, server, plugin_id):
+                    chosen = found
+                    print(f'[navigation_launch] {kind} "{choice}": {found}')
+        actions.append(SetLaunchConfiguration(f'{kind}_params_file', chosen))
+    return actions
 
 
 def generate_launch_description():
@@ -74,6 +119,21 @@ def generate_launch_description():
         allow_substs=True,
     )
 
+    # 주행 설정의 알고리즘 파라미터 (_resolve_algorithm_params). 모델 YAML 다음에 넣어 같은 이름을 덮는다
+    def algorithm_params(kind):
+        return ParameterFile(
+            RewrittenYaml(
+                source_file=LaunchConfiguration(f'{kind}_params_file'),
+                root_key=namespace,
+                param_rewrites={},
+                convert_types=True,
+            ),
+            allow_substs=True,
+        )
+
+    controller_params = algorithm_params('controller')
+    planner_params = algorithm_params('planner')
+
     stdout_linebuf_envvar = SetEnvironmentVariable(
         'RCUTILS_LOGGING_BUFFERED_STREAM', '1'
     )
@@ -118,6 +178,16 @@ def generate_launch_description():
         description='Whether to respawn if a node crashes. Applied when composition is disabled.',
     )
 
+    # 관리자 설정 → 주행 설정 (관제 API launch-plan.ts). default 면 모델 YAML 그대로
+    declare_controller_cmd = DeclareLaunchArgument(
+        'controller', default_value='default',
+        description='Path follower in params/algorithms (rpp, mppi, dwb, graceful) or default',
+    )
+    declare_planner_cmd = DeclareLaunchArgument(
+        'planner', default_value='default',
+        description='Global planner in params/algorithms (navfn, smac_2d, smac_hybrid, theta_star) or default',
+    )
+
     declare_log_level_cmd = DeclareLaunchArgument(
         'log_level', default_value='info', description='log level'
     )
@@ -132,7 +202,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params],
+                parameters=[configured_params, controller_params],
                 arguments=['--ros-args', '--log-level', 'error'],
                 remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
             ),
@@ -154,7 +224,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params],
+                parameters=[configured_params, planner_params],
                 arguments=['--ros-args', '--log-level', log_level],
                 remappings=remappings,
             ),
@@ -249,7 +319,7 @@ def generate_launch_description():
                         package='nav2_controller',
                         plugin='nav2_controller::ControllerServer',
                         name='controller_server',
-                        parameters=[configured_params],
+                        parameters=[configured_params, controller_params],
                         remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
                     ),
                     ComposableNode(
@@ -263,7 +333,7 @@ def generate_launch_description():
                         package='nav2_planner',
                         plugin='nav2_planner::PlannerServer',
                         name='planner_server',
-                        parameters=[configured_params],
+                        parameters=[configured_params, planner_params],
                         remappings=remappings,
                     ),
                     ComposableNode(
@@ -337,6 +407,12 @@ def generate_launch_description():
     ld.add_action(declare_container_name_cmd)
     ld.add_action(declare_use_respawn_cmd)
     ld.add_action(declare_log_level_cmd)
+    ld.add_action(declare_controller_cmd)
+    ld.add_action(declare_planner_cmd)
+    ld.add_action(OpaqueFunction(
+        function=_resolve_algorithm_params,
+        args=[os.path.join(bringup_dir, 'params', 'algorithms')],
+    ))
     # Add the actions to launch all of the navigation nodes
     ld.add_action(load_nodes)
     ld.add_action(load_composable_nodes)

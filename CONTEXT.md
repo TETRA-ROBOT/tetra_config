@@ -107,3 +107,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     이 주행은 도킹 서버의 초기 인식 루프 안에서 돌아서 `initial_perception_timeout` 을 예전 값 + `tag_staging_direct_timeout`(20 s)으로 늘렸다
     (M 35 → 55, 나머지 5 → 25). 그래서 태그가 처음부터 안 보여 Nav2 로 staging 에 간 경우에도 태그 탐색이 예전보다 오래(최대 이 시간) 돈다.
     끄려면 `tag_staging_direct: false` 와 예전 `initial_perception_timeout` 으로 되돌린다.
+15. **주행 알고리즘 고르기** (`controller:=`·`planner:=`, 2026-12-01): `tetra_navigation2/launch/navigation_launch.py` 가 런치 인자로 받은 id 의
+    `params/algorithms/controller_<id>.yaml`·`planner_<id>.yaml` 을 모델 YAML 위에 controller_server·planner_server 파라미터로 덧씌운다 (`_resolve_algorithm_params`).
+    기본값 `default` 와 모델 YAML 과 같은 플러그인이면 덧씌우지 않고(`none.yaml`), `<kind>_<id>_<model>.yaml` 이 있으면 먼저 쓴다. 플러그인 이름(FollowPath·GridBased)은
+    바꾸지 않아 BT·경로 지정 주행·관제의 속도 넣기가 그대로다. 모델 런치(`tetra_navigation_<model>.launch.py`)는 인자를 그대로 넘긴다.
+    관제의 관리자 설정 → 주행 설정이 고르고 Nav2 를 다시 띄운다 (TetraSingleManagement AGENTS "주행 설정"). 파일마다 독립 configure 로 확인했다(MPPI 는 local_costmap 이 있어야 configure 된다).
+    파일을 더하면 `params/algorithms/README.md` 와 관제 `lib/robot/nav-algorithms.ts` 목록을 같이 고친다. TEB 는 Jazzy 패키지가 없어 파일을 두지 않았다.
