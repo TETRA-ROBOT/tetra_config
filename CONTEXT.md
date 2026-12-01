@@ -9,8 +9,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
 |---|---|---|
 | `tetra_bringup` | 6종 로봇 모델별 메인 브링업 런치 및 EKF 필터 설정 | `launch/tetra_bringup_*.launch.py`, `params/ekf_<model>.yaml` |
 | `tetra_navigation2` | Nav2 자율주행 스택 (BT Navigator, Costmap, Controller, Planner) | `launch/tetra_navigation_<model>.launch.py` → `navigation_launch.py`, `params/navigation_<model>.yaml`·`amcl_localization_<model>.yaml` |
-| `tetra_cartographer` | Cartographer 기반 2D SLAM 런치 및 Lua 설정 | `launch/cartographer_mapping.launch.py`(웹 관제), `cartographer_<model>.launch.py`(손으로), `config/*.lua` |
+| `tetra_cartographer` | Cartographer 2D SLAM 과 3D 매핑 엔진(RealSense) 런치·Lua | `launch/cartographer_mapping.launch.py`(웹 관제 2D), `cartographer_3d_mapping.launch.py`(웹 관제 3D 엔진), `cartographer_<model>.launch.py`(손으로), `config/*.lua` |
 | `tetra_rtabmap` | RTAB-Map 기반 3D Visual/LiDAR SLAM 및 메모리 관리 | `launch/tetra_rtabmap.launch.py` |
+| `tetra_lio_sam` | LIO-SAM 3D 매핑 엔진(Livox MID-360) 런치·파라미터, Livox 점 변환기, map→odom 브리지 | `launch/lio_sam_mapping.launch.py`(웹 관제 3D 엔진), `params/lio_sam_mid360.yaml`·`extrinsics_<model>.yaml` |
 
 ## 실행 흐름 다이어그램
 
@@ -113,3 +114,26 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     바꾸지 않아 BT·경로 지정 주행·관제의 속도 넣기가 그대로다. 모델 런치(`tetra_navigation_<model>.launch.py`)는 인자를 그대로 넘긴다.
     관제의 관리자 설정 → 주행 설정이 고르고 Nav2 를 다시 띄운다 (TetraSingleManagement AGENTS "주행 설정"). 파일마다 독립 configure 로 확인했다(MPPI 는 local_costmap 이 있어야 configure 된다).
     파일을 더하면 `params/algorithms/README.md` 와 관제 `lib/robot/nav-algorithms.ts` 목록을 같이 고친다. TEB 는 Jazzy 패키지가 없어 파일을 두지 않았다.
+16. **3D 매핑 엔진** (2026-12-01, 관제 관리자 설정 → 서비스 `slam_engine_3d`, TetraSingleManagement AGENTS "3D 매핑 엔진"):
+    - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다 (`SENSOR_PROFILES`).
+      RealSense 는 4 m 에서 끊겨(브링업 clip_distance) 격자 4 m, 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다). 관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+      예전에는 `launch_setup` 이 `db_name` 을 정의하지 않아 런치가 늘 NameError 로 끝났다 (2026-08-28 543b0b5 부터).
+    - Cartographer 3D(`cartographer_3d_mapping.launch.py` + `config/tetra_realsense_3d.lua`): RealSense 점구름 + `/imu/data`(tracking_frame imu_link) + EKF 오도메트리 + 2D 스캔(H·MH `/scan_merge`).
+      RealSense 는 시야 87°·4 m 라 넓은 곳에서 혼자서는 스캔 맞춤이 약해 2D 스캔을 같이 넣었다. `publish_frame_projected_to_2d` 로 map→odom 에 기울기를 싣지 않는다.
+      2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.
+      녹화 20 초(정지 상태)로 네 센서를 모두 받고 서브맵을 만드는 것까지 확인했다. 실제 매핑 품질은 실기로 아직 보지 않았다.
+    - LIO-SAM(`tetra_lio_sam`): 리복스 전용. 관제는 리복스 점구름이 있을 때만 고르게 한다.
+17. **LIO-SAM 매핑** (`tetra_lio_sam`, 2026-12-01, 16번의 LIO-SAM 엔진): 실제 MID-360 으로 돌려 본 적이 없다. 합성 데이터(방·기둥, 4줄 스캔, IMU, 미끄러지는 odom)로 연결만 확인했다.
+    - 흐름: `/livox/lidar` → `livox_cloud_converter` → `/lio_sam/points` → LIO-SAM 4 노드(`tetra_dependency/LIO-SAM`, + `/imu/data`) → `/lio_sam/mapping/odometry`
+      → `lio_sam_map_bridge`(`map_odom_bridge`) → TF `map→odom` → `tetra_grid_mapper`(2D 스캔) → `/map`. 인자 `lidar_topic`·`imu_topic`·`scan_topic`(기본 /scan, H·MH 는 /scan_merge)·`use_sim_time`·`robot_model`.
+    - 변환기가 필요한 이유: LIO-SAM(sensor livox)은 점마다 `ring`(uint16)·`time`(float32, 스캔 시작부터 초)을 이름으로 찾는데 livox_ros_driver2 는 `line`·`timestamp`(float64 절대 ns)를 낸다.
+      그대로 물리면 "ring channel not available" 로 꺼진다. 변환기는 첫 반사(tag 비트 4~5)만, line 0~3 만 남기고 header 를 가장 이른 점 시각으로 맞춘다.
+    - 프레임: LIO-SAM 은 `lio_sam_odom→lio_sam_lidar`(IMU 주기)·`→lio_sam_lidar_mapped`(라이다 주기)만 낸다 (로봇 map·odom·base_*·livox_frame 과 겹치지 않음).
+      브리지가 `map→odom` = (LIO 라이다 자세 ∘ URDF livox_frame→base_footprint 를 x·y·yaw 로 내린 것) ∘ (같은 시각 odom→base_footprint)⁻¹ 을 20 Hz, 0.1 s 앞당긴 시각으로 내고,
+      RViz 용으로 `map→lio_sam_odom` static 을 한 번 낸다. map 원점은 매핑을 시작한 로봇 자리(Cartographer 와 같음). 첫 LIO-SAM 자세 전에는 map→odom 을 내지 않는다
+      (가짜를 내면 격자 지도가 바퀴 오도메트리만으로 그려져 실패가 숨는다). 매핑 중 AMCL 을 띄우면 map→odom 이 둘이 된다.
+    - 라이다↔IMU 위치: 모델별 `params/extrinsics_{mh,s,sm}.yaml`(URDF imu_link − livox_frame, 회전 없음). `robot_model` 인자 → robot.env `TETRA_ROBOT_MODEL` → mh 순.
+      M 몸체 3D 브링업(`tetra_3d_bringup.launch.py`, urdf/tetra.xacro)은 URDF 에 livox_frame 이 없어 브리지가 로봇 자리를 못 구한다 (오류 로그). MH·SM 의 livox_frame 은 실측값이 아니다(S 값 복사, URDF 주석).
+    - GTSAM 이 없는 로봇에서는 lio_sam 이 실행 파일 없이 설치되고 이 런치가 "built without GTSAM" 으로 종료 코드 1 을 낸다 (`tetra_dependency` CONTEXT 4번).
+    - 실기에서 볼 것: `lidarMinRange` 0.5 m(몸체·MH 리프트 기둥 자기 검출), IMU 잡음값(Allan 분산 아님), MID-360 장착 방향(URDF 는 rpy 0), 4줄 LOAM 특징점이 실내에서 충분한지
+      (합성 방에서는 "Not enough features" 경고와 함께 정지 중 첫 2 초에 yaw 가 약 3° 틀어진 채 굳었다. 브리지 출력은 LIO-SAM 자세와 0.3° 안으로 같았다).

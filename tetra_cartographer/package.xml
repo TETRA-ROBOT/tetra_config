@@ -11,6 +11,8 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <exec_depend>cartographer_ros</exec_depend>
+  <!-- 3D 매핑(cartographer_3d_mapping.launch.py)의 2D 격자 지도 -->
+  <exec_depend>tetra_grid_mapper</exec_depend>
   <export>
     <build_type>ament_cmake</build_type>
   </export>

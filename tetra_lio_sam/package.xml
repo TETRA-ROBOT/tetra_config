@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>tetra_lio_sam</name>
+  <version>1.0.0</version>
+  <description>LIO-SAM 3D mapping for TETRA robots with a Livox MID-360: Livox cloud converter, LIO-SAM pose to map-&gt;odom TF bridge, parameters and the web-control mapping launch</description>
+  <maintainer email="johny@hyulimatech.co.kr">johny</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2</depend>
+  <depend>tf2_ros</depend>
+
+  <!-- 같은 워크스페이스 패키지라 rosdep 키가 늘지 않는다. lio_sam 은 GTSAM 이 없으면 실행 파일 없이 설치된다 -->
+  <exec_depend>lio_sam</exec_depend>
+  <exec_depend>tetra_grid_mapper</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>pcl_conversions</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

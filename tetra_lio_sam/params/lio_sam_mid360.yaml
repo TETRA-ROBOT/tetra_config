@@ -1,0 +1,101 @@
+# LIO-SAM (tetra_dependency/LIO-SAM) 파라미터: Livox MID-360 + iAHRS /imu/data, TETRA 실내 매핑.
+# 실제 MID-360 으로 돌려 본 적이 없다 (2026-12-01). 아래 "미검증" 표시는 실기에서 확인·조정할 값이다.
+# 라이다·IMU 위치(extrinsicTrans)는 모델마다 달라 extrinsics_<model>.yaml 이 덮어쓴다 (런치 robot_model).
+# 토픽(pointCloudTopic, imuTopic)과 use_sim_time 은 런치가 덮어쓴다.
+/**:
+  ros__parameters:
+
+    # Topics: 상대 이름이면 전역 /odometry/... 에 생겨 다른 노드와 섞이므로 lio_sam/ 아래로 모은다
+    pointCloudTopic: "/lio_sam/points"           # livox_cloud_converter 출력 (ring·time 이 있는 점)
+    imuTopic: "/imu/data"
+    odomTopic: "/lio_sam/odometry/imu"
+    # GPS 는 쓰지 않는다. 기본값 odometry/gps 를 Husky 등이 내면 원하지 않게 합쳐지므로 아무도 안 내는 이름으로 둔다
+    gpsTopic: "/lio_sam/odometry/gps"
+
+    # Frames: 로봇 TF(map, odom, base_footprint, base_link, livox_frame)와 겹치지 않는 LIO-SAM 전용 이름.
+    # lidarFrame == baselinkFrame 이라 LIO-SAM 은 TF 를 조회하지 않고 lio_sam_odom→lio_sam_lidar(IMU 주기),
+    # lio_sam_odom→lio_sam_lidar_mapped(라이다 주기)만 낸다. 로봇 map→odom 은 lio_sam_map_bridge 가 낸다
+    lidarFrame: "lio_sam_lidar"
+    baselinkFrame: "lio_sam_lidar"
+    odometryFrame: "lio_sam_odom"
+    mapFrame: "lio_sam_map"                      # 코드에서 쓰지 않음
+
+    # GPS Settings
+    useImuHeadingInitialization: false           # 지도 방향은 시작 때 로봇 방향 (bridge 가 map 원점을 시작 자세로 둔다)
+    useGpsElevation: false
+    gpsCovThreshold: 2.0
+    poseCovThreshold: 25.0
+
+    # Export settings: save_map 서비스·savePCD 는 이 폴더를 rm -r 하고 다시 만든다. 다른 것이 없는 전용 폴더로 둔다
+    savePCD: false
+    savePCDDirectory: "/.ros/lio_sam_map/"
+
+    # Sensor Settings (MID-360: 4줄, 10 Hz 에 약 2만 점 → 줄당 약 5천)
+    sensor: livox
+    N_SCAN: 4                                    # livox_cloud_converter num_lines 와 같아야 한다
+    Horizon_SCAN: 6000                           # livox 는 줄마다 들어온 순서로 열을 매긴다. 넘는 점은 버려지므로 여유를 둔다
+    downsampleRate: 1
+    # 미검증: 몸체·MH 리프트 기둥(라이다 뒤 약 0.11 m)에 맞은 점을 빼려는 값. 로봇과 같이 움직이는 점은 자세 추정을 끌고 간다
+    lidarMinRange: 0.5
+    lidarMaxRange: 40.0                          # MID-360 반사율 10 % 기준 40 m
+
+    # IMU Settings (iAHRS, /imu/data ~83 Hz, 가속도는 중력 포함 m/s^2·정지 때 z ≈ +9.79 실측 2026-12-01 H)
+    # 미검증: Allan 분산으로 잰 값이 아니다. imuAccNoise 는 드라이버가 적는 가속도 분산 0.0064 (σ 0.08 m/s^2)를
+    # 83 Hz 로 밀도로 바꾼 값(≈ 0.009)에서, 나머지는 LIO-SAM 기본(Microstrain)보다 저가 MEMS 쪽으로 키운 출발값이다
+    imuAccNoise: 1.0e-02
+    imuGyrNoise: 2.0e-03
+    imuAccBiasN: 1.0e-03
+    imuGyrBiasN: 1.0e-04
+    imuGravity: 9.80665                          # 드라이버가 g 값에 9.80665 를 곱해 낸다
+    imuRPYWeight: 0.01
+
+    # Extrinsics (LIO-SAM 뜻: T_lidar_imu. extrinsicRot 은 IMU 축 벡터를 라이다 축으로 돌리고,
+    # extrinsicTrans 는 라이다 프레임에서 본 IMU 원점 위치다 — imuPreintegration 의 lidar2Imu = Pose3(I, extTrans))
+    # URDF 의 imu_link·livox_frame 은 모두 base_link 와 축이 같다(rpy 0) → 회전은 단위 행렬.
+    # iAHRS 는 X 앞, Y 왼쪽, Z 위(드라이버 그림, REP-103)이고 MID-360 도 X 앞, Z 위로 놓였다고 URDF 가 가정한다 (미검증: 실제 장착 방향)
+    extrinsicRot: [1.0, 0.0, 0.0,
+                   0.0, 1.0, 0.0,
+                   0.0, 0.0, 1.0]
+    extrinsicRPY: [1.0, 0.0, 0.0,
+                   0.0, 1.0, 0.0,
+                   0.0, 0.0, 1.0]
+    extrinsicTrans: [0.0915, 0.0, -0.284]        # MH 값. extrinsics_<model>.yaml 이 덮어쓴다
+
+    # LOAM feature threshold
+    edgeThreshold: 1.0
+    surfThreshold: 0.1
+    edgeFeatureMinValidNum: 10
+    surfFeatureMinValidNum: 100
+
+    # voxel filter params (LIO-SAM 권장 실내값)
+    odometrySurfLeafSize: 0.2
+    mappingCornerLeafSize: 0.1
+    mappingSurfLeafSize: 0.2
+
+    # robot motion constraint: 제한하지 않는다 (경사로에서 잘못 묶이면 더 나빠진다). 2D 지도에는 bridge 가 x, y, yaw 만 쓴다
+    z_tollerance: 1000.0
+    rotation_tollerance: 1000.0
+
+    # CPU Params
+    numberOfCores: 4
+    mappingProcessInterval: 0.15
+
+    # Surrounding map (실내: 키프레임을 조금 더 촘촘히)
+    surroundingkeyframeAddingDistThreshold: 0.5
+    surroundingkeyframeAddingAngleThreshold: 0.2
+    surroundingKeyframeDensity: 1.0
+    surroundingKeyframeSearchRadius: 30.0
+
+    # Loop closure
+    loopClosureEnableFlag: true
+    loopClosureFrequency: 1.0
+    surroundingKeyframeSize: 50
+    historyKeyframeSearchRadius: 10.0
+    historyKeyframeSearchTimeDiff: 30.0
+    historyKeyframeSearchNum: 25
+    historyKeyframeFitnessScore: 0.3
+
+    # Visualization (lio_sam/mapping/map_global, 구독자가 있을 때만 5 s 마다)
+    globalMapVisualizationSearchRadius: 1000.0
+    globalMapVisualizationPoseDensity: 10.0
+    globalMapVisualizationLeafSize: 0.3

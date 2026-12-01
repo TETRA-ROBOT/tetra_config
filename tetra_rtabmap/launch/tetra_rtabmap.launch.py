@@ -41,12 +41,37 @@ def call_publish_map_service(context):
     return []
 
 
+# 센서마다 다른 값. livox 는 예전 값 그대로다 (3D 브링업 MID360).
+# realsense: H·MH 전방 D455 점구름(/camera1/depth/color/points). 4 m 에서 끊고(브링업 clip_distance) 시야가 87° 라
+# ICP 복셀·대응 거리를 줄이고 격자 거리를 4 m 로 둔다. 바닥 높이 0.5 m(리복스 값)면 낮은 장애물이 바닥이 되어 0.05 m 로 둔다
+SENSOR_PROFILES = {
+    'livox': {
+        'Icp/VoxelSize': '0.15',
+        'Icp/MaxCorrespondenceDistance': '1',
+        'Grid/RangeMax': '15.0',
+        'Grid/MaxGroundHeight': '0.5',
+    },
+    'realsense': {
+        'Icp/VoxelSize': '0.05',
+        'Icp/MaxCorrespondenceDistance': '0.15',
+        'Grid/RangeMax': '4.0',
+        'Grid/MaxGroundHeight': '0.05',
+    },
+}
+
+
 def launch_setup(context, *args, **kwargs):
     use_sim_time_str = LaunchConfiguration('use_sim_time').perform(context).lower()
     use_sim_time = (use_sim_time_str == 'true')
     lidar_topic = LaunchConfiguration('lidar_topic').perform(context)
     imu_topic = LaunchConfiguration('imu_topic').perform(context)
+    sensor = LaunchConfiguration('sensor').perform(context)
+    if sensor not in SENSOR_PROFILES:
+        raise RuntimeError(f"unknown sensor '{sensor}' (livox | realsense)")
+    profile = SENSOR_PROFILES[sensor]
     mapping = LaunchConfiguration('mapping').perform(context).lower()
+    # 예전에는 이 줄이 없어 런치가 늘 NameError 로 끝났다 (웹 관제 3D 매핑·위치 추정이 뜨지 않음)
+    db_name = LaunchConfiguration('db_name').perform(context)
     persistent_maps_dir = os.environ.get('TETRA_MAPS_DIR', '/home/tetra/tetra_integration/persistent/maps')
     os.makedirs(persistent_maps_dir, exist_ok=True)
     db_path = os.path.join(persistent_maps_dir, f'{db_name}.db')
@@ -80,7 +105,7 @@ def launch_setup(context, *args, **kwargs):
         'Mem/STMSize', '30',
         'Mem/LaserScanNormalK', '20',
         'Optimizer/Strategy','1', # 1: g2o / 2: GTSAM 
-        'Icp/VoxelSize', '0.15', # 0.5
+        'Icp/VoxelSize', profile['Icp/VoxelSize'],
         'Icp/PointToPlaneK', '20',
         'Icp/PointToPlaneRadius', '0',
         'Icp/PointToPlane', 'true',
@@ -88,7 +113,7 @@ def launch_setup(context, *args, **kwargs):
         'Icp/Epsilon', '0.001',
         'Icp/MaxTranslation', '0.5', #3.0
         'Icp/MaxRotation', '0.5', #0.78
-        'Icp/MaxCorrespondenceDistance', '1',
+        'Icp/MaxCorrespondenceDistance', profile['Icp/MaxCorrespondenceDistance'],
         'Icp/Strategy', '1',
         'Icp/OutlierRatio', '0.7',
         'Icp/CorrespondenceRatio', '0.2',
@@ -129,9 +154,9 @@ def launch_setup(context, *args, **kwargs):
             'Grid/FromScan': 'true',
             'Grid/RayTracing': 'true',
             'Grid/3D': 'true',
-            'Grid/RangeMax': '15.0',
+            'Grid/RangeMax': profile['Grid/RangeMax'],
             'Grid/MaxObstacleHeight': '2.0',
-            'Grid/MaxGroundHeight': '0.5', #0.05
+            'Grid/MaxGroundHeight': profile['Grid/MaxGroundHeight'],
             'Grid/NormalsSegmentation': 'false',
             'Grid/CellSize': '0.05',
             'database_path': db_path,
@@ -194,6 +219,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('lidar_topic', default_value='/livox/lidar'),
+        # 웹 관제는 RealSense 점구름이 나오면 sensor:=realsense lidar_topic:=/camera1/depth/color/points 로 띄운다 (launch-plan.ts)
+        DeclareLaunchArgument('sensor', default_value='livox', description='livox | realsense'),
         DeclareLaunchArgument('imu_topic', default_value='/imu/data'),
         DeclareLaunchArgument('mapping', default_value='true', description='true: mapping, false: localization'),
         DeclareLaunchArgument('db_name', default_value='rtabmap', description='Name of the .db file without extension'),

@@ -1,0 +1,6 @@
+# S (tetra_3d_bringup_s, URDF tetra_description/urdf/tetra_s/tetra.xacro). 라이다 프레임에서 본 IMU 원점 = imu_link - livox_frame (base_link 기준):
+#   base_link_to_imu_link    xyz (0, 0, 0.232)
+#   base_link_to_livox_frame xyz (-0.0915, 0, 0.404)
+/**:
+  ros__parameters:
+    extrinsicTrans: [0.0915, 0.0, -0.172]
