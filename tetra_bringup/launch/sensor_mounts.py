@@ -65,9 +65,28 @@ def _format(values: List[float]) -> str:
     return ' '.join(f'{value:.10g}' for value in values)
 
 
+def _mask_comments(text: str) -> str:
+    """XML 주석을 같은 길이의 공백으로 가린다. 찾은 위치를 원본에 그대로 쓰려는 것이다.
+
+    xacro 결과에는 주석으로 남긴 옛 origin 이 진짜 origin 앞에 있을 수 있다 (SM laser_flag 의 <!--<origin .../>-->).
+    가리지 않으면 그 주석을 기본값으로 읽고, 고칠 때도 주석 안을 고쳐 실제 URDF 에는 반영되지 않는다.
+    """
+    return re.sub(r'<!--.*?-->', lambda match: ' ' * len(match.group(0)), text, flags=re.DOTALL)
+
+
 def _joint_block(urdf: str, joint: str) -> Optional[re.Match]:
+    """주석 밖의 관절. 돌려준 match 의 위치는 원본 urdf 에도 맞다 (내용은 가린 문자열이므로 원본에서 잘라 쓴다)."""
     pattern = r'(<joint\b[^>]*\bname="' + re.escape(joint) + r'"[^>]*>)(.*?)(</joint>)'
-    return re.search(pattern, urdf, re.DOTALL)
+    return re.search(pattern, _mask_comments(urdf), re.DOTALL)
+
+
+def _origin_tag(urdf: str, block: re.Match) -> Optional[Tuple[int, int]]:
+    """관절 안 첫 <origin> (주석 밖)의 원본 위치."""
+    origin = re.search(r'<origin\b[^>]*/?>', block.group(2))
+    if origin is None:
+        return None
+    start = block.start(2) + origin.start()
+    return start, start + len(origin.group(0))
 
 
 def _attribute(tag: str, name: str) -> Optional[str]:
@@ -80,10 +99,11 @@ def joint_origin(urdf: str, joint: str) -> Optional[Origin]:
     block = _joint_block(urdf, joint)
     if block is None:
         return None
-    origin = re.search(r'<origin\b[^>]*/?>', block.group(2))
-    if origin is None:
+    span = _origin_tag(urdf, block)
+    if span is None:
         return [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]
-    return _numbers(_attribute(origin.group(0), 'xyz')), _numbers(_attribute(origin.group(0), 'rpy'))
+    tag = urdf[span[0]:span[1]]
+    return _numbers(_attribute(tag, 'xyz')), _numbers(_attribute(tag, 'rpy'))
 
 
 def comment_defaults(urdf: str) -> Dict[str, Origin]:
@@ -103,15 +123,17 @@ def set_joint_origin(urdf: str, joint: str, origin: Origin, default: Origin) -> 
     block = _joint_block(urdf, joint)
     if block is None:
         return urdf
-    new_origin = f'<origin xyz="{_format(origin[0])}" rpy="{_format(origin[1])}"/>'
-    body = block.group(2)
-    if re.search(r'<origin\b[^>]*/>', body):
-        body = re.sub(r'<origin\b[^>]*/>', new_origin, body, count=1)
+    attributes = f'xyz="{_format(origin[0])}" rpy="{_format(origin[1])}"'
+    span = _origin_tag(urdf, block)
+    if span is None:
+        urdf = urdf[:block.start(2)] + f'<origin {attributes}/>' + urdf[block.start(2):]
     else:
-        body = new_origin + body
+        # <origin ...></origin> 꼴이면 여는 태그만 바꾼다
+        closing = '/>' if urdf[span[0]:span[1]].endswith('/>') else '>'
+        urdf = urdf[:span[0]] + f'<origin {attributes}{closing}' + urdf[span[1]:]
     comment = (f'<!-- tetra-sensor-mount joint="{joint}" default-xyz="{_format(default[0])}" '
                f'default-rpy="{_format(default[1])}" -->\n  ')
-    return urdf[:block.start()] + comment + block.group(1) + body + block.group(3) + urdf[block.end():]
+    return urdf[:block.start()] + comment + urdf[block.start():]
 
 
 def apply_sensor_mounts(urdf: str, mounts: Dict[str, dict]) -> Tuple[str, List[str], List[str]]:

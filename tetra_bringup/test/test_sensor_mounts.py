@@ -63,3 +63,27 @@ def test_unknown_joint_and_broken_file_are_ignored(tmp_path):
     good = tmp_path / 'good.json'
     good.write_text(json.dumps({'version': 1, 'joints': {'laser_flag': FRONT}}))
     assert sensor_mounts.load_sensor_mounts(str(good)) == {'laser_flag': FRONT}
+
+
+# SM xacro 결과처럼 옛 origin 을 주석으로 남긴 관절과, 통째로 주석 처리한 같은 이름의 관절
+COMMENTED_URDF = """<robot name="tetra_sm">
+  <!-- <joint name="laser_flag" type="fixed"><origin xyz="9 9 9" rpy="0 0 0"/></joint> -->
+  <joint name="laser_flag" type="fixed">
+    <!--<origin xyz="0.060 0 0.210" rpy="0 0 -0.296706" />-->
+    <origin rpy="0 0 0" xyz="0.060 0 0.210"/>
+    <parent link="base_link"/>
+    <child link="laser"/>
+  </joint>
+</robot>"""
+
+
+def test_ignores_origins_and_joints_inside_comments():
+    assert sensor_mounts.joint_origin(COMMENTED_URDF, 'laser_flag') == ([0.06, 0.0, 0.21], [0.0, 0.0, 0.0])
+    mounts = {'laser_flag': {'base': {'xyz': [0.06, 0, 0.21], 'rpy': [0, 0, 0]}, 'xyz': [0.07, 0, 0.21], 'rpy': [0, 0, 0.1]}}
+    urdf, applied, stale = sensor_mounts.apply_sensor_mounts(COMMENTED_URDF, mounts)
+    assert applied == ['laser_flag'] and stale == []
+    assert sensor_mounts.joint_origin(urdf, 'laser_flag') == ([0.07, 0.0, 0.21], [0.0, 0.0, 0.1])
+    # 주석은 그대로 두고 진짜 origin 만 바꾼다
+    assert '<!--<origin xyz="0.060 0 0.210" rpy="0 0 -0.296706" />-->' in urdf
+    assert '<origin xyz="9 9 9" rpy="0 0 0"/>' in urdf
+    assert '<origin xyz="0.07 0 0.21" rpy="0 0 0.1"/>' in urdf
