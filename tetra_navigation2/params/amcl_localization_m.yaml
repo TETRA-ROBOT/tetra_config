@@ -1,6 +1,7 @@
 amcl:
   ros__parameters:
-    use_sim_time: false
+    # use_sim_time 은 런치 인자(실로봇 False / 시뮬 True)가 정한다. params 파일 값이 런치의 -p 보다 우선해서(2026-11-19 확인)
+    # 여기서 true 로 박아 두면 실로봇에서도 /clock 없이 sim time 으로 떠서 AMCL 시계가 0 에 머문다
     # 움직임 잡음 (Nav2 기본값). 0.1 이면 파티클이 바퀴 오도메트리의 실제 방향 오차(실측 5분 RMS 3.5°)만큼 퍼지지 않아
     # 틀린 자세에 몰린 뒤 빠져나오지 못했다
     alpha1: 0.2

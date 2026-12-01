@@ -10,7 +10,6 @@ from ament_index_python.packages import get_package_share_directory
 def generate_launch_description():
 
     pkg_bme_ros2_navigation = get_package_share_directory('tetra_navigation2')
-    pkg_rviz_config = get_package_share_directory('tetra_navigation2')
 
     sim_time_arg = DeclareLaunchArgument(
         'use_sim_time', default_value='False',
@@ -80,15 +79,6 @@ def generate_launch_description():
     )
 
     
-    rviz_config_file = os.path.join(pkg_rviz_config, 'rviz', 'tetra_navigation2.rviz')
-    rviz_node = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        output='screen',
-        arguments=['-d', rviz_config_file],
-        parameters=[{'use_sim_time': LaunchConfiguration('use_sim_time')}]
-    )
 
     # AMCL 이 위치를 잃으면 스캔을 지도에 맞춰 바로잡는다 (auto_relocalize:=false 로 끈다). scan_topic 은 AMCL 과 같게
     auto_relocalization_launch = IncludeLaunchDescription(
@@ -107,6 +97,5 @@ def generate_launch_description():
     launchDescriptionObject.add_action(localization_launch)
     launchDescriptionObject.add_action(navigation_launch)
     launchDescriptionObject.add_action(auto_relocalization_launch)
-    #launchDescriptionObject.add_action(rviz_node)
 
     return launchDescriptionObject

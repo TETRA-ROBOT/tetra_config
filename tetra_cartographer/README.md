@@ -18,7 +18,6 @@
 ## 📂 주요 파일 설명
 ### config/
 - **`tetra_lds_2d.lua`**: Cartographer의 2D SLAM 설정 파일로, 라이다 데이터 처리 및 지도 생성에 필요한 매개변수를 정의합니다.
-- **`tetra_lds_2d(old).lua`**: 이전 버전의 Cartographer 설정 파일로, 참고용으로 제공됩니다.
 - **`tetra_edu_2d.lua`**: TETRA-EDU 웹 관제 매핑용 (Kanavi R270 `/points2`).
 
 ### 웹 관제 매핑 (`launch/cartographer_mapping.launch.py`)
@@ -29,7 +28,6 @@ SLAM Toolbox 와 지도를 비교하려면 루트의 `scripts/slam_compare.sh` �
 ### launch/
 - **`cartographer_mapping.launch.py`**: 웹 관제가 쓰는 Cartographer + Occupancy Grid (RViz·고정 TF 없음). 인자 `configuration_basename`, `scan_topic`.
 - **`cartographer_<model>.launch.py`**: 손으로 띄울 때. 위 런치를 모델 설정으로 include 하고 `use_rviz:=true`(기본)면 `rviz/tetra_cartographer_<model>.rviz` 를 띄운다.
-- **`occupancy_grid_<model>.launch.py`**: Occupancy Grid 노드만 (예전 방식, 위 런치에 이미 들어 있음).
 
 ### rviz/
 - **`tetra_cartographer_<model>.rviz`**: 모델별 RViz 설정 파일로, SLAM 결과를 시각화하는 데 사용됩니다.

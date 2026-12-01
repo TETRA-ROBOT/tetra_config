@@ -325,8 +325,10 @@ AMCL YAML 에 `use_sim_time` 을 쓰면 런치의 `-p use_sim_time` 보다 우�
 <summary>예전 3D 주행·지도 없는 주행·모델별 Cartographer 런치가 뜨지 않음</summary>
 
 2026-11-26 전 버전은 없는 `virtual_wall` 패키지·`params/navigation.yaml`, `occupancy_grid.launch.py`·`rviz/tetra_cartographer.rviz` 를 찾아 뜨지 않았습니다.
-지금은 3D 주행이 `navigation_<모델>.yaml`(공용 `tetra_3d_navigation` 은 `navigation_s.yaml`, `params_file:=` 로 바꿈), 지도 없는 주행이 `nomap_navigation_<모델>.yaml` 을 쓰고,
+지금은 3D 주행이 `navigation_<모델>.yaml`(RTAB-Map 위치추정이 `robot_model:=` 로 고름)을 쓰고,
 가상벽은 웹 관제가 내는 `/Global_virtual_wall`·`/Local_virtual_wall` 을 costmap 이 바로 읽습니다. 3D 주행은 RTAB-Map 이 설치된 로봇에서 아직 실기로 확인하지 않았습니다.
+지도 없는 주행(`tetra_nomap_navigation*`, `nomap_navigation_*.yaml`)은 2026-12-02 에 지웠습니다: `docking_server` 구간이 없어 Nav2 가 활성화되지 않았고,
+모델 YAML 의 예전 복사본이라 그 뒤의 안전 설정(정지 다각형 등)이 빠져 있었습니다. 관제는 이 런치를 쓰지 않았습니다.
 </details>
 
 ## 📚 더 보기

@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+# colcon 산출물 (예전에 tetra_navigation2/build 가 들어와 있었다)
+build/
+install/
+log/
