@@ -137,3 +137,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     - GTSAM 이 없는 로봇에서는 lio_sam 이 실행 파일 없이 설치되고 이 런치가 "built without GTSAM" 으로 종료 코드 1 을 낸다 (`tetra_dependency` CONTEXT 4번).
     - 실기에서 볼 것: `lidarMinRange` 0.5 m(몸체·MH 리프트 기둥 자기 검출), IMU 잡음값(Allan 분산 아님), MID-360 장착 방향(URDF 는 rpy 0), 4줄 LOAM 특징점이 실내에서 충분한지
       (합성 방에서는 "Not enough features" 경고와 함께 정지 중 첫 2 초에 yaw 가 약 3° 틀어진 채 굳었다. 브리지 출력은 LIO-SAM 자세와 0.3° 안으로 같았다).
+18. **센서 장착 위치 조정** (2026-12-01, 관제 관리자 설정 → 센서 장착 위치): `tetra_bringup/launch/sensor_mounts.py` 가 `PERSISTENT_DIR/sensor_mounts.json`(로봇별)의
+    관절 origin 을 xacro 결과에 넣는다. `bringup_common.robot_state_publisher_node` 는 그래서 OpaqueFunction 이 되어 런치 시점에 xacro 를 실행하고 URDF 를 문자열로 넘긴다
+    (예전 `description_as_string` 인자는 늘 켠 것과 같다). MH + RB10(`rb10_arm.launch.py`)도 MoveIt 설정의 robot_description 에 같은 값을 넣는다.
+    저장할 때의 URDF 기본값(`base`)과 지금 URDF 기본값이 다르면 넣지 않고 경고한다. 바꾼 관절 앞에 기본값 주석을 남긴다.
+    관제 API 가 실행 중에 같은 규칙으로 robot_state_publisher 의 robot_description 파라미터를 바꾼다 (TetraSingleManagement `sensor-mount-urdf.ts`, 두 구현을 같이 고친다).
+    시험: `python3 -m pytest tetra_bringup/test/test_sensor_mounts.py`.

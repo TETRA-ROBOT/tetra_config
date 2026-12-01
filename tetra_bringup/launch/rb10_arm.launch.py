@@ -8,6 +8,7 @@
 robot.env 의 TETRA_EXTRA_ROS_SETUP 으로 불러온다. 노드 구성·지연·재시작 값은 test.launch.py 와 같다.
 """
 import os
+import sys
 
 from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
@@ -15,6 +16,10 @@ from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction, Timer
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from moveit_configs_utils import MoveItConfigsBuilder
+
+# 같은 launch 폴더의 모듈 (tetra_serial_ports.py 와 같은 방식)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sensor_mounts import apply_saved_sensor_mounts  # noqa: E402
 
 # 컨트롤 박스가 팔을 깨우는 동안 ros2_control 하드웨어가 먼저 붙으면 실패해서 예전 런치도 10초 늦게 띄웠다
 ROS2_CONTROL_START_DELAY_S = 10.0
@@ -69,6 +74,9 @@ def _launch_setup(context, *args, **kwargs) -> list:
     if sensors_path:
         builder = builder.sensors_3d(file_path=sensors_path)
     moveit_config = builder.to_moveit_configs()
+    # 관리자가 조정한 센서 장착 위치를 몸체+팔 URDF 에도 넣는다 (sensor_mounts.py). move_group 도 같은 URDF 를 받는다
+    moveit_config.robot_description['robot_description'] = apply_saved_sensor_mounts(
+        moveit_config.robot_description['robot_description'])
     controllers_path = os.path.join(get_package_share_directory('rbpodo_bringup'), 'config', 'test.yaml')
 
     robot_state_publisher = Node(

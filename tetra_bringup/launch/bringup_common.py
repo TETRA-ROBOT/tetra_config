@@ -11,13 +11,15 @@ import os
 from typing import Dict, List, Optional
 
 from ament_index_python.packages import get_package_share_directory
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.some_substitutions_type import SomeSubstitutionsType
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
+
+from sensor_mounts import apply_saved_sensor_mounts
 
 ROSBRIDGE_PORT = 9090
 
@@ -53,8 +55,12 @@ def robot_state_publisher_node(
     xacro_folder: Optional[str] = None,
     xacro_arguments: Optional[Dict[str, SomeSubstitutionsType]] = None,
     description_as_string: bool = False,
-) -> Node:
+) -> OpaqueFunction:
     """URDF 를 xacro 로 만들어 TF 를 발행한다.
+
+    관리자가 조정한 센서 장착 위치(PERSISTENT_DIR/sensor_mounts.json, sensor_mounts.py)를 xacro 결과에 넣어서 띄운다.
+    그래서 xacro 를 런치 시점에 실행하고(OpaqueFunction) 문자열로 넘긴다. description_as_string 은 예전 호출과 맞추려고 남겼다
+    (문자열로 넘기면 늘 str 로 못박는다).
 
     xacro_folder: tetra_description/urdf 아래 모델 폴더 ('tetraDS', 'tetra_s', 'tetra_mh' 등). None 이면 urdf/tetra.xacro (M 몸체)
     xacro_arguments: xacro 인자 {이름: 값}. 값은 문자열이나 LaunchConfiguration (예: {'m_rear_sonar': LaunchConfiguration('use_ultrasonic')})
@@ -65,17 +71,23 @@ def robot_state_publisher_node(
     xacro_command = ['xacro ', PathJoinSubstitution([FindPackageShare('tetra_description'), *xacro_path])]
     for argument_name, argument_value in (xacro_arguments or {}).items():
         xacro_command += [f' {argument_name}:=', argument_value]
-    robot_description = Command(xacro_command)
-    return Node(
-        package='robot_state_publisher',
-        executable='robot_state_publisher',
-        name='robot_state_publisher',
-        output='screen',
-        parameters=[{
-            'use_sim_time': LaunchConfiguration('use_sim_time'),
-            'robot_description': ParameterValue(robot_description, value_type=str) if description_as_string else robot_description,
-        }],
-    )
+    del description_as_string  # 이제 늘 문자열로 넘긴다 (아래 ParameterValue)
+
+    def launch_setup(context) -> List[Node]:
+        urdf = apply_saved_sensor_mounts(Command(xacro_command).perform(context))
+        return [Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            name='robot_state_publisher',
+            output='screen',
+            parameters=[{
+                'use_sim_time': LaunchConfiguration('use_sim_time'),
+                # URDF 주석에 ': ' 가 있으면 YAML 로 읽다가 브링업이 안 뜬다 (EDU). 문자열로 못박는다
+                'robot_description': ParameterValue(urdf, value_type=str),
+            }],
+        )]
+
+    return OpaqueFunction(function=launch_setup)
 
 
 def joystick_node() -> Node:
