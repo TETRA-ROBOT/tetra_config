@@ -34,6 +34,9 @@ def generate_launch_description():
     tetra_wheel_driver_node = Node(
         package='tetra_wheel_driver', 
         executable='tetra_wheel_driver',
+        # 노드 하나가 죽어도 런치는 살아 있어 브링업 서비스가 다시 띄우지 않는다 (2026-12-02). 드라이버는 스스로 다시 뜬다
+        respawn=True,
+        respawn_delay=2.0,
         output='screen',
         parameters=[
             {
@@ -54,6 +57,9 @@ def generate_launch_description():
     tetra_power_driver_node = Node(
         package='tetra_power_driver', 
         executable='tetra_power_driver',
+        # 노드 하나가 죽어도 런치는 살아 있어 브링업 서비스가 다시 띄우지 않는다 (2026-12-02). 드라이버는 스스로 다시 뜬다
+        respawn=True,
+        respawn_delay=2.0,
         output='screen',
         parameters=[
             {"port": LaunchConfiguration('power_port')},
