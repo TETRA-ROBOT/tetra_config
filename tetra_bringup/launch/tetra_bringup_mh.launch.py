@@ -94,6 +94,8 @@ def generate_launch_description():
     use_realsense = DeclareLaunchArgument('use_realsense', default_value='true')
     # RealSense 점구름 /camera1/depth/color/points: Nav2 지역·전역 costmap 의 STVL 장애물(navigation_mh.yaml)과 관제 지도 3D 점구름이 쓴다
     realsense_pointcloud = DeclareLaunchArgument('realsense_pointcloud', default_value='true')
+    # 점구름에 컬러 rgb 를 붙인다 (관제 지도 '실제 색' 보기, bringup_common.realsense_pointcloud_arguments). false 면 예전처럼 xyz 만
+    realsense_pointcloud_color = DeclareLaunchArgument('realsense_pointcloud_color', default_value='true')
     use_herkulex = DeclareLaunchArgument('use_herkulex', default_value='true')
     use_autonics_rgbd = DeclareLaunchArgument('use_autonics_rgbd', default_value='true')
     # Autonics 깊이 영상 → /camera/depth/points (MoveIt 장애물 인식용). Autonics 를 띄울 때만 뜻이 있다.
@@ -321,6 +323,7 @@ def generate_launch_description():
             use_gpio_controller,
             use_realsense,
             realsense_pointcloud,
+            realsense_pointcloud_color,
             use_herkulex,
             use_autonics_rgbd,
             autonics_pointcloud,
@@ -367,7 +370,8 @@ def generate_launch_description():
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     PathJoinSubstitution([FindPackageShare('realsense2_camera'), 'launch', 'rs_launch.py'])),
-                launch_arguments=realsense_pointcloud_arguments(LaunchConfiguration('realsense_pointcloud')).items(),
+                launch_arguments=realsense_pointcloud_arguments(
+                LaunchConfiguration('realsense_pointcloud'), LaunchConfiguration('realsense_pointcloud_color')).items(),
                 condition=IfCondition(LaunchConfiguration('use_realsense')),
             ),
             # Nav2 STVL 장애물용: 카메라가 못 재는 0.4 m 안쪽 점을 뺀 구름 (bringup_common.realsense_nav_cloud_node)

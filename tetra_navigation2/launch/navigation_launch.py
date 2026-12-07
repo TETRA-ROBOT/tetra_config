@@ -72,6 +72,39 @@ def _resolve_algorithm_params(context, algorithms_dir: str):
     return actions
 
 
+# 관리자 설정 → 주행 설정 "막혔을 때 후진" (관제 API 가 reverse_driving:=true 로 넘긴다, TetraSingleManagement lib/robot/reverse-driving.ts).
+# 뒤를 보는 센서가 지역 costmap(BackUp 충돌 검사)과 collision_monitor(후진 정지 다각형) 둘 다에 있는 모델만 허용한다.
+# M 은 뒤 초음파·Cyglidar 가 지역 costmap 에만 있고, SM·EDU 는 뒤 센서가 없다. 관제 쪽 표와 같게 둔다 (한쪽을 고치면 다른 쪽도)
+_REVERSE_DRIVING_MODELS = ('h', 'mh', 's')
+_REVERSE_BT_FILES = (
+    'navigate_to_pose_w_replanning_and_recovery_reverse.xml',
+    'navigate_through_poses_w_replanning_and_recovery_reverse.xml',
+)
+
+
+def _resolve_reverse_params(context, reverse_dir: str, bt_dir: str):
+    """reverse_params_file 을 정한다: 허용 모델 + reverse_driving:=true 면 reverse_allowed.yaml, 아니면 forward_only.yaml"""
+    requested = LaunchConfiguration('reverse_driving').perform(context).strip().lower() in ('true', '1', 'yes')
+    stem = os.path.splitext(os.path.basename(LaunchConfiguration('params_file').perform(context)))[0]
+    model = stem[len('navigation_'):] if stem.startswith('navigation_') else ''
+    chosen = os.path.join(reverse_dir, 'forward_only.yaml')
+    if requested:
+        missing = [name for name in _REVERSE_BT_FILES if not os.path.isfile(os.path.join(bt_dir, name))]
+        if model not in _REVERSE_DRIVING_MODELS:
+            print(f'[navigation_launch] reverse_driving refused for model "{model}" (rear not covered by costmap and collision_monitor)')
+        elif missing:
+            # colcon build 전이라 BT 가 설치돼 있지 않으면 bt_navigator 가 뜨지 못한다 → 후진 없이 띄운다
+            print(f'[navigation_launch] reverse_driving: BT not installed ({", ".join(missing)}), driving forward only')
+        else:
+            chosen = os.path.join(reverse_dir, 'reverse_allowed.yaml')
+            print(f'[navigation_launch] reverse_driving on for model "{model}"')
+    if not os.path.isfile(chosen):
+        # 이 launch 파일은 symlink 로 설치돼 바로 바뀌지만 새 params 폴더는 colcon build 뒤에야 생긴다. 없는 파일을 넘기면 Nav2 가 뜨지 않는다
+        print(f'[navigation_launch] {chosen} not installed yet (colcon build tetra_navigation2), keeping model params')
+        chosen = os.path.join(os.path.dirname(reverse_dir), 'algorithms', 'none.yaml')
+    return [SetLaunchConfiguration('reverse_params_file', chosen)]
+
+
 def generate_launch_description():
     # Get the launch directory
     bringup_dir = get_package_share_directory('tetra_navigation2')
@@ -133,6 +166,8 @@ def generate_launch_description():
 
     controller_params = algorithm_params('controller')
     planner_params = algorithm_params('planner')
+    # 막혔을 때 후진 (_resolve_reverse_params). 알고리즘 파일 다음에 넣어 MPPI vx_min 을 덮는다
+    reverse_params = algorithm_params('reverse')
 
     stdout_linebuf_envvar = SetEnvironmentVariable(
         'RCUTILS_LOGGING_BUFFERED_STREAM', '1'
@@ -191,6 +226,11 @@ def generate_launch_description():
         description='Global planner in params/algorithms (navfn, smac_2d, smac_hybrid, theta_star) or default',
     )
 
+    declare_reverse_driving_cmd = DeclareLaunchArgument(
+        'reverse_driving', default_value='false',
+        description='Allow a short BackUp recovery and slow MPPI reversing (models with rear sensing only: h, mh, s)',
+    )
+
     declare_log_level_cmd = DeclareLaunchArgument(
         'log_level', default_value='info', description='log level'
     )
@@ -210,7 +250,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params, controller_params],
+                parameters=[configured_params, controller_params, reverse_params],
                 arguments=['--ros-args', '--log-level', LaunchConfiguration('controller_log_level')],
                 remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
             ),
@@ -254,7 +294,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params],
+                parameters=[configured_params, reverse_params],
                 arguments=['--ros-args', '--log-level', log_level],
                 remappings=remappings,
             ),
@@ -327,7 +367,7 @@ def generate_launch_description():
                         package='nav2_controller',
                         plugin='nav2_controller::ControllerServer',
                         name='controller_server',
-                        parameters=[configured_params, controller_params],
+                        parameters=[configured_params, controller_params, reverse_params],
                         remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
                     ),
                     ComposableNode(
@@ -355,7 +395,7 @@ def generate_launch_description():
                         package='nav2_bt_navigator',
                         plugin='nav2_bt_navigator::BtNavigator',
                         name='bt_navigator',
-                        parameters=[configured_params],
+                        parameters=[configured_params, reverse_params],
                         remappings=remappings,
                     ),
                     ComposableNode(
@@ -418,9 +458,14 @@ def generate_launch_description():
     ld.add_action(declare_controller_log_level_cmd)
     ld.add_action(declare_controller_cmd)
     ld.add_action(declare_planner_cmd)
+    ld.add_action(declare_reverse_driving_cmd)
     ld.add_action(OpaqueFunction(
         function=_resolve_algorithm_params,
         args=[os.path.join(bringup_dir, 'params', 'algorithms')],
+    ))
+    ld.add_action(OpaqueFunction(
+        function=_resolve_reverse_params,
+        args=[os.path.join(bringup_dir, 'params', 'reverse_driving'), os.path.join(bringup_dir, 'behavior_trees')],
     ))
     # Add the actions to launch all of the navigation nodes
     ld.add_action(load_nodes)

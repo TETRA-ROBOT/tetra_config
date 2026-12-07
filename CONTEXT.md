@@ -63,6 +63,14 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
    가상벽(virtual_obstacle_source)은 모든 모델에서 `clearing: False` 다 (map 원점에서 광선을 그어 라이다 장애물을 지웠다). 벽을 지우면 관제가 costmap 을 비운다.
    `navigation_launch.py` 는 `use_respawn` 기본 True (죽은 노드를 다시 띄우면 lifecycle_manager 가 다시 활성화), controller_server 로그는 `controller_log_level`(기본 error, 제어 주기 경고로 로그가 1.4 GB 까지 컸다).
    H footprint 는 뒤쪽 안테나(7 cm)까지 넣어 뒤 끝이 -0.504 m 다. 장착물이 차체 밖으로 나오면 footprint 와 정지 다각형을 같이 늘린다.
+   **막혔을 때 후진** (런치 인자 `reverse_driving`, 기본 false, 2026-12-07, 관제 옵션 `allow_reverse_driving`): `navigation_launch.py` `_resolve_reverse_params` 가
+   `params/reverse_driving/reverse_allowed.yaml`(bt_navigator 기본 BT 를 `*_reverse.xml` 로, MPPI `FollowPath.vx_min: -0.2`) 또는 `forward_only.yaml`(`vx_min: 0.0`)을
+   controller_server·bt_navigator 에 덧씌운다 (알고리즘 덧씌우기 뒤). `_reverse.xml` 은 TETRA BT 의 복구 RoundRobin 을 costmap 초기화 → Wait 5 s → BackUp 0.25 m·0.05 m/s(10 s) 순서로 바꾼 것이다 (Spin 없음).
+   **허용 모델 `_REVERSE_DRIVING_MODELS` = h·mh·s**: 뒤쪽이 local costmap 과 collision_monitor 둘 다에 들어온다 (H·MH 뒤 SICK → `/scan_filtered_2`·`/scan_merge`, S 뒤 Cyglidar `/scan2`). BackUp 은 local costmap footprint 로,
+   cmd_vel 은 collision_monitor 뒤쪽 정지 다각형으로 한 번 더 막힌다. M(뒤 초음파·Cyglidar 는 local costmap 에만), SM(Cyglidar 주석 처리), EDU(뒤 센서 없음)는 true 여도 forward_only 로 뜬다.
+   **기본(false)도 바뀌었다**: 예전에는 controller_mppi.yaml 의 `vx_min: -0.35` 로 MPPI 를 고르면 뒤 센서 없는 모델도 후진했다. 이제 후진을 켠 허용 모델만 MPPI 가 후진한다. RPP·DWB 는 `FollowPath.vx_min` 을 선언하지 않아 무시된다.
+   파일이 설치되지 않았으면(launch 폴더는 symlink 라 바로 바뀌지만 params·BT 는 `colcon build --packages-select tetra_navigation2` 가 필요) 경고와 함께 `algorithms/none.yaml` 로 뜬다.
+   시험 `python3 -m pytest tetra_bringup/test/test_reverse_driving.py` (BT 노드 이름을 Jazzy `nav2_tree_nodes.xml` 로, 모델별 뒤 센서 연결, 런치 선택). 도메인 77 에서 H(true → reverse BT·vx_min -0.2, 모든 노드 active)·M(true → 거부, 기본 BT·0.0)을 띄워 확인했다.
 9. **MH EKF·라이다 합치기** (2026-11-24 맵핑 품질 분석): `ekf_mh.yaml` 은 H 와 같게 바퀴 x·y 변화량(differential)만 받고 회전은 IMU 자이로가 맡는다(60 Hz).
    예전에는 바퀴 yaw 를 절대값으로 받고 `/odom` 공분산이 0 이라 EKF 가 바퀴 방향을 그대로 따라, 회전 때 미끄럼만큼 지도 바깥 벽이 0.3~0.5 m 어긋나고 이중으로 그려졌다.
    `dual_laser_merger` 는 MH 만 odom 움직임 보정(`fixed_frame: odom`)을 쓰는데 `tolerance` 가 TF 대기 시간이기도 해서 0.01 이면 늦은 EKF TF 마다 합친 스캔을 버렸다 → 0.1(짝짓기 벌점 표준값).
@@ -91,7 +99,11 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     CPU 가 모자라면 `use_arm_perception:=false` 또는 yaml 의 `max_update_rate`·`point_subsample` 을 조정한다.
 13. **깊이 카메라 점구름** (2026-11-25):
    - **RealSense** (`/camera1/depth/color/points`, 프레임 `camera1_depth_optical_frame`): MH·H 브링업 인자 `realsense_pointcloud`(기본 true). rs_launch 인자는 `bringup_common.realsense_pointcloud_arguments`,
-     rs_launch 가 받지 않는 decimation 배율은 `params/realsense_pointcloud.yaml`(config_file). 깊이 640x480@15 → decimation 4 = 160x120(최대 19,200 점), 색 없음(xyz), 4 m 넘는 깊이 버림.
+     rs_launch 가 받지 않는 decimation 배율은 `params/realsense_pointcloud.yaml`(config_file). 깊이 640x480@15 → decimation 4 = 160x120(최대 19,200 점), 4 m 넘는 깊이 버림.
+     **색 (2026-12-07)**: 브링업 인자 `realsense_pointcloud_color`(H·MH 기본 true)면 `pointcloud.stream_filter 2`(컬러 텍스처) + `allow_no_texture_points true` 로
+     점마다 `rgb`(FLOAT32 자리에 B·G·R) 필드가 붙는다 (관제 지도 '실제 색' 보기, 옵션 `pointcloud_color_mode`). 컬러 시야 밖 깊이 점도 남겨(색 0) xyz 를 읽는 STVL·RTAB-Map·MoveIt 이 받는 점은 예전과 같다.
+     점 하나 12 → 16 바이트(최대 3.5 → 4.6 MB/s, 구독자가 있을 때만). 컬러 스트림은 AprilTag 가 이미 켜 두어 더 켜는 스트림은 없다. 실기에서 CPU·주기를 아직 재지 않았다: 문제면 `realsense_pointcloud_color:=false`(예전 xyz 만).
+     시험 `python3 -m pytest tetra_bringup/test/test_realsense_pointcloud.py`.
      decimation 은 발행되는 깊이 영상도 160x120 으로 줄인다. 컬러(AprilTag 도킹)는 그대로. 메시지는 구독자가 있을 때만 만든다.
      S 는 켜지 않았다: `navigation_s.yaml` STVL 이 이미 realsense_cloud 를 구독해 켜는 순간 S 주행이 바뀐다 (실기 확인 뒤 켠다). EDU 는 일부러 끔, SM 은 깊이 자체가 꺼짐, M 은 RealSense 기본 꺼짐, 3D 브링업은 MID360 을 쓴다.
    - **MH Nav2** (`navigation_mh.yaml`): 지역·전역 costmap 에 `stvl_layer`(SpatioTemporalVoxelLayer, 관측 realsense_cloud).
@@ -123,6 +135,12 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다 (`SENSOR_PROFILES`).
       RealSense 는 4 m 에서 끊겨(브링업 clip_distance) 격자 4 m, 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다). 관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
       예전에는 `launch_setup` 이 `db_name` 을 정의하지 않아 런치가 늘 NameError 로 끝났다 (2026-08-28 543b0b5 부터).
+      **토픽·서비스 이름**: 이름공간 없이 띄워 토픽은 `/map`·`/info`·`/localization_pose`·`/mapGraph`(루트), 서비스는 `/rtabmap/get_map`·`/rtabmap/publish_map`·`/rtabmap/set_mode_*`(노드 이름 아래)다 (합성 데이터로 확인 2026-12-07).
+      **`/map` 은 그래프에 노드가 더해질 때만 나온다** (transient_local). 로봇이 서 있으면 몇 분이고 오지 않는다 (합성 데이터: 움직일 때 약 0.6 Hz, 멈춘 뒤 25 초 동안 0 번, `/info` 는 3.3 Hz).
+      그래서 관제는 저장할 때 `/rtabmap/get_map`(nav_msgs/GetMap, 서 있어도 지금 그래프로 만들어 줌)으로 받는다. 2026-12-03 H 에서 '지도가 갱신되지 않고 있습니다' 로 저장이 두 번 막힌 원인.
+      **map→odom 은 RTAB-Map 이 낸다.** 2D 주행 런치(AMCL)가 떠 있으면 map→odom 이 둘이 되어 화면에 로봇이 둘 보인다 (2026-12-03 H: 12-02 16:44 에 띄운 2D Nav2 가 3D 매핑 10:42~11:02 내내 떠 있었음).
+      관제가 RTAB-Map 을 띄우기 전에 2D Nav2·SLAM 런치를, 2D 로 돌아갈 때 RTAB-Map 을 내린다 (TetraSingleManagement `services/map-odom-sources.ts`). 손으로 띄울 때도 둘을 같이 두지 않는다.
+      `point_cloud_assembler`(입력 `/cloud`)는 아무도 `/cloud` 를 내지 않아 5 초마다 경고만 남긴다 (쓰는 곳 없음).
     - Cartographer 3D(`cartographer_3d_mapping.launch.py` + `config/tetra_realsense_3d.lua`): RealSense 점구름 + `/imu/data`(tracking_frame imu_link) + EKF 오도메트리 + 2D 스캔(H·MH `/scan_merge`).
       RealSense 는 시야 87°·4 m 라 넓은 곳에서 혼자서는 스캔 맞춤이 약해 2D 스캔을 같이 넣었다. `publish_frame_projected_to_2d` 로 map→odom 에 기울기를 싣지 않는다.
       2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.
@@ -152,3 +170,13 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     저장할 때의 URDF 기본값(`base`)과 지금 URDF 기본값이 다르면 넣지 않고 경고한다. 바꾼 관절 앞에 기본값 주석을 남긴다.
     관제 API 가 실행 중에 같은 규칙으로 robot_state_publisher 의 robot_description 파라미터를 바꾼다 (TetraSingleManagement `sensor-mount-urdf.ts`, 두 구현을 같이 고친다).
     시험: `python3 -m pytest tetra_bringup/test/test_sensor_mounts.py`.
+19. **도크 검출 방식별 설정** (관제 관리자 옵션 `dock_detection`·도킹 위치별 설정, TetraSingleManagement AGENTS "도크 검출 방식"):
+    - **ArUco·AR 태그 검출기는 브링업에 넣지 않았다.** `tetra_bringup/launch/dock_marker_detector.launch.py`(인자 `marker:=aruco|ar_track_alvar`, `model`, `marker_size` m)를
+      관제 API 가 필요할 때 띄우고 끈다. 그래서 방식을 바꿔도 브링업을 다시 띄우지 않고, 안 쓰는 검출기가 영상을 처리하지 않는다. AprilTag 는 충전기 보호 구역·도킹 버튼도 써서 그대로 늘 뜬다.
+      카메라: m·s 후면 usb_cam(`/camera/image_raw`, 프레임 `camera`), 나머지 전방 RealSense 컬러(`/camera1/color/image_raw`, `camera1_color_optical_frame`).
+      aruco: aruco_ros `marker_publisher`(노드 `dock_aruco`, camera_info 왜곡 사용) → `/dock_aruco/markers`. ar_track_alvar: `individualMarkersNoKinect`(노드 `dock_alvar`, cm 단위라 ×100) → `/dock_alvar/ar_pose_marker`.
+      둘 다 tetra_util `tetra_dock_markers` marker_relay 가 AprilTag 축으로 돌려 TF `aruco:<id>`·`alvar:<id>` 와 `/dock_markers/<marker>/detections` 를 낸다.
+      ar_track_alvar 는 `tetra_dependency/ar_track_alvar`(Jazzy 이식, README). 손으로 띄울 때는 도메인을 확인한다.
+    - **라이다 직선 도킹 스캔**: `tetra_navigation2/params/navigation_{edu,h,mh,m,s,sm}.yaml` 의 `tetra_charging_dock`(EDU 는 `tetra_backoff_dock` 도)에 `line_scan_topic`
+      (edu /scan, h·mh /scan_merge, m /scan2, s /scan_filtered, sm /scan). 비우면 그 인스턴스는 lidar_line 을 거부한다. 선분 길이·기준 자리는 관제가 목표마다 넣으므로 YAML 기본값은 관제 없이 도킹할 때만 쓰인다.
+      M 은 뒤로 도킹해(`/scan2` = 뒤 Cyglidar) 그 센서가 충전기 판을 봐야 한다. 실기에서 어느 스캔이 판을 잘 보는지 아직 확인하지 않았다.

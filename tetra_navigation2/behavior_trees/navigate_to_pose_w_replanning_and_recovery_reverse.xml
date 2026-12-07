@@ -1,0 +1,58 @@
+<!--
+  TETRA 막혔을 때 후진 허용 BT (관리자 설정 → 주행 설정 "막혔을 때 후진", 런치 인자 reverse_driving:=true, h·mh·s 만).
+  navigate_to_pose_w_replanning_and_recovery.xml 에 짧은 BackUp 복구만 더한 사본이다. 복구 순서(RoundRobin): costmap 초기화 → 대기 5 s → 후진 0.25 m(0.05 m/s, 최대 10 s) → ...
+  대기를 먼저 두는 것은 지나가는 사람 때문에 막힌 경우 굳이 물러나지 않게 하려고다.
+  안전: BackUp 은 behavior_server 가 지역 costmap 과 footprint 로 simulate_ahead_time(2 s) 앞을 검사해 막히면 멈추고 실패한다.
+  출력(cmd_vel_nav)은 velocity_smoother → collision_monitor 를 거쳐 후진 정지 다각형(backward)에 걸리면 선다.
+  그래서 뒤 센서가 지역 costmap·collision_monitor 둘 다에 있는 모델(h·mh·s)에서만 navigation_launch.py 가 이 파일을 고른다.
+  예전 H 는 뒤 라이다가 costmap 에 빠진 채 Nav2 기본 BT 의 BackUp 0.3 m 로 후진하다 안테나가 부서졌다 (CONTEXT 8번).
+-->
+
+<!--
+  This Behavior Tree replans the global path periodically at 1 Hz and it also has
+  recovery actions specific to planning / control as well as general system issues.
+  This will be continuous if a kinematically valid planner is selected.
+-->
+<root BTCPP_format="4" main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="6" name="NavigateRecovery">
+      <PipelineSequence name="NavigateWithReplanning">
+        <ControllerSelector selected_controller="{selected_controller}" default_controller="FollowPath" topic_name="controller_selector"/>
+        <PlannerSelector selected_planner="{selected_planner}" default_planner="GridBased" topic_name="planner_selector"/>
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="ComputePathToPose">
+            <ComputePathToPose goal="{goal}" path="{path}" planner_id="{selected_planner}" error_code_id="{compute_path_error_code}"/>
+            <Sequence>
+              <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Context" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="FollowPath">
+          <FollowPath path="{path}" controller_id="{selected_controller}" error_code_id="{follow_path_error_code}"/>
+          <Sequence>
+            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <ClearEntireCostmap name="ClearLocalCostmap-Context" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </Sequence>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence>
+        <Fallback>
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+        </Fallback>
+        <ReactiveFallback name="RecoveryFallback">
+          <GoalUpdated/>
+          <RoundRobin name="RecoveryActions">
+            <Sequence name="ClearingActions">
+              <ClearEntireCostmap name="ClearLocalCostmap-Subtree" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <ClearEntireCostmap name="ClearGlobalCostmap-Subtree" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </Sequence>
+            <Wait wait_duration="5.0"/>
+            <BackUp backup_dist="0.25" backup_speed="0.05" time_allowance="10.0" error_code_id="{backup_error_code}"/>
+          </RoundRobin>
+        </ReactiveFallback>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

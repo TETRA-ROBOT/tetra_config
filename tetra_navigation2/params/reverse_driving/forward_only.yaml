@@ -1,0 +1,8 @@
+# 막혔을 때 후진을 허용하지 않을 때 (기본, 런치 인자 reverse_driving:=false). navigation_launch.py 가 모델 YAML·알고리즘 파일 다음에 덧씌운다.
+# BT 는 모델 YAML 그대로(Spin·BackUp 없는 TETRA BT, EDU 전용 BT). 여기서는 제어기 후진만 막는다:
+# params/algorithms/controller_mppi.yaml 은 vx_min -0.35 라 뒤 센서가 없는 모델(M·SM·EDU)에서도 MPPI 를 고르면 후진했다.
+# RPP·DWB·Graceful 은 이 이름을 선언하지 않아 무시된다 (RPP allow_reversing·DWB min_vel_x·Graceful allow_backward 는 이미 후진 없음)
+controller_server:
+  ros__parameters:
+    FollowPath:
+      vx_min: 0.0

@@ -35,6 +35,8 @@ def generate_launch_description():
     rear_lidar_frame = DeclareLaunchArgument('rear_lidar_frame', default_value='laser_link2')
     # RealSense 점구름 /camera1/depth/color/points: 지금 H 는 관제 지도 3D 점구름에만 쓴다 (navigation_h.yaml STVL 은 realsense_cloud 를 구독하지 않는다)
     realsense_pointcloud = DeclareLaunchArgument('realsense_pointcloud', default_value='true')
+    # 점구름에 컬러 rgb 를 붙인다 (관제 지도 '실제 색' 보기, bringup_common.realsense_pointcloud_arguments). false 면 예전처럼 xyz 만
+    realsense_pointcloud_color = DeclareLaunchArgument('realsense_pointcloud_color', default_value='true')
 
     # tetra_wheel_driver Board
     tetra_wheel_driver_node = Node(
@@ -146,6 +148,7 @@ def generate_launch_description():
             front_lidar_frame,
             rear_lidar_frame,
             realsense_pointcloud,
+            realsense_pointcloud_color,
             # 드라이버 노드보다 먼저 와야 노드가 스캔한 포트를 받는다
             *serial_port_actions({'wheel': '/dev/ttyS0', 'power': '/dev/ttyS1', 'imu': '/dev/IMU'}),
             tetra_wheel_driver_node,
@@ -176,7 +179,8 @@ def generate_launch_description():
             IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 [get_package_share_directory('realsense2_camera'), '/launch/rs_launch.py']),
-            launch_arguments=realsense_pointcloud_arguments(LaunchConfiguration('realsense_pointcloud')).items(),
+            launch_arguments=realsense_pointcloud_arguments(
+                LaunchConfiguration('realsense_pointcloud'), LaunchConfiguration('realsense_pointcloud_color')).items(),
             ),
             
             # 충전 도킹 태그는 전방 RealSense 컬러 영상에서 찾는다 (navigation_h.yaml docking_server).

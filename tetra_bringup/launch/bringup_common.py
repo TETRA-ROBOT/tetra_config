@@ -15,7 +15,9 @@ from launch import Action
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, OpaqueFunction
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.some_substitutions_type import SomeSubstitutionsType
-from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import (
+    Command, LaunchConfiguration, PathJoinSubstitution, PythonExpression,
+)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -259,22 +261,41 @@ def realsense_apriltag_node(detector_parameters: Optional[Dict[str, object]] = N
 REALSENSE_POINTCLOUD_TOPIC = '/camera1/depth/color/points'
 
 
-def realsense_pointcloud_arguments(enable: SomeSubstitutionsType = 'true') -> Dict[str, SomeSubstitutionsType]:
-    """rs_launch.py 에 넘길 점구름 인자. Nav2 장애물(STVL)과 관제 지도 3D 점구름이 이 구름을 쓴다.
+# 점구름 색: rs_launch pointcloud.stream_filter 값 (rs2_stream: 0 = 없음(xyz 만), 2 = 컬러)
+REALSENSE_TEXTURE_NONE = '0'
+REALSENSE_TEXTURE_COLOR = '2'
+
+
+def realsense_texture_filter(color: SomeSubstitutionsType) -> SomeSubstitutionsType:
+    """색을 입힐지(true|false)를 rs_launch pointcloud.stream_filter 값으로 바꾼다."""
+    if isinstance(color, str):
+        return REALSENSE_TEXTURE_COLOR if color.strip().lower() == 'true' else REALSENSE_TEXTURE_NONE
+    return PythonExpression([
+        f"'{REALSENSE_TEXTURE_COLOR}' if '", color, f"'.strip().lower() == 'true' else '{REALSENSE_TEXTURE_NONE}'"])
+
+
+def realsense_pointcloud_arguments(enable: SomeSubstitutionsType = 'true',
+                                   color: SomeSubstitutionsType = 'true') -> Dict[str, SomeSubstitutionsType]:
+    """rs_launch.py 에 넘길 점구름 인자. Nav2 장애물(STVL)·RTAB-Map 3D 매핑·MoveIt·관제 지도 3D 점구름이 이 구름을 쓴다.
 
     - 깊이 640x480 을 15 Hz 로 받고 decimation 4 로 160x120(최대 19,200 점)으로 줄인다. costmap 칸(5 cm)보다 촘촘하다
       (3 m 에서 점 간격 약 2.8 cm). 깊이를 줄이지 않으면 30 Hz x 30만 점이라 CPU·DDS 부담이 크다.
-    - 색을 입히지 않는다(stream_filter 0 = xyz 만). 색을 입히면 컬러 시야와 겹친 부분만 남고 점마다 색을 찾느라 더 든다.
-      장애물·관제 지도 모두 높이만 쓴다. 프레임은 camera1_depth_optical_frame.
+    - color(기본 true, 브링업 인자 realsense_pointcloud_color): 컬러 영상으로 점마다 `rgb`(FLOAT32 자리에 B·G·R 바이트) 필드를 붙인다.
+      관제 지도의 '실제 색' 보기(옵션 pointcloud_color_mode=rgb)가 쓴다. 2026-12-07 전에는 xyz 만이었다.
+      allow_no_texture_points=true 라 컬러 시야 밖 깊이 점도 그대로 남는다(색 0,0,0): xyz 소비자(STVL·RTAB-Map·MoveIt)가 받는 점은 예전과 같다.
+      비용: 점 하나 12 → 16 바이트(최대 19,200 점 x 15 Hz = 3.5 → 4.6 MB/s, 구독자가 있을 때만), 점마다 텍스처 좌표 한 번 찾기.
+      컬러 스트림(AprilTag 도킹)은 이미 켜져 있어 더 켜는 스트림은 없다. 문제가 되면 realsense_pointcloud_color:=false 로 예전대로.
     - 4 m 넘는 깊이는 버린다(clip_distance). D455 는 4 m 에서 오차가 약 8 cm 라 장애물로 쓰지 않고, 점 수만 늘린다.
-    - 컬러 영상(AprilTag 도킹)은 그대로다. 메시지는 구독자가 있을 때만 만든다 (pointcloud_filter.cpp).
+    - 메시지는 구독자가 있을 때만 만든다 (pointcloud_filter.cpp). 프레임은 camera1_depth_optical_frame.
     - decimation 은 발행되는 깊이 영상(/camera1/depth/image_rect_raw)도 160x120 으로 줄인다. 깊이 영상을 쓰는 곳은 없다.
     """
     return {
         # rs_launch.py 가 인자로 받지 않는 decimation 배율(4)은 이 파일로 넘긴다
         'config_file': os.path.join(get_package_share_directory('tetra_bringup'), 'params', 'realsense_pointcloud.yaml'),
         'pointcloud.enable': enable,
-        'pointcloud.stream_filter': '0',
+        'pointcloud.stream_filter': realsense_texture_filter(color),
+        'pointcloud.stream_index_filter': '0',
+        'pointcloud.allow_no_texture_points': 'true',
         'pointcloud.ordered_pc': 'false',
         'depth_module.depth_profile': '640x480x15',
         'decimation_filter.enable': enable,
