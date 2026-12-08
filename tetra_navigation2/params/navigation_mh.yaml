@@ -71,7 +71,10 @@ controller_server:
       regulated_linear_scaling_min_radius: 1.0
       regulated_linear_scaling_min_speed: 0.25
       rotate_to_heading_angular_vel: 0.785398
-      rotate_to_heading_min_angle: 0.785398
+      # 0.785(45°)이면 출발할 때 45° 안쪽까지만 제자리에서 돌고 나머지는 전진하며 돈다. 벽에서 0.6 m 인 복도에서
+      # 반대 방향으로 출발하면 벽을 비스듬히 본 채 전진해 정지 다각형(앞 0.70 m)에 벽이 들어와 서고, 재시도도 같은 자세로
+      # 걸렸다 (실기 2026-12-08 p1 → p2, 회전 방향에 따라 될 때도 있었다). 0.3(약 17°)까지 제자리에서 돌고 나간다
+      rotate_to_heading_min_angle: 0.3
       transform_tolerance: 0.2 #0.1
       use_collision_detection: true
       use_cost_regulated_linear_velocity_scaling: true  # Use costmap values for speed scaling
