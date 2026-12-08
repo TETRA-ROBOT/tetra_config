@@ -579,6 +579,16 @@ docking_server:
       staging_x_offset: -1.4
       staging_yaw_offset: 0.0
       use_external_detection_pose: false
+      # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (lidar = 위 ㄷ 자 포트 | lidar_line | tag | aruco | ar_track_alvar, 처음 값은 lidar).
+      # 라이다 직선: 충전 도크와 같은 스캔. 카메라 마커: 전방 RealSense 마커 TF 를 충전 도크와 같은 검출 자세로 본다 (작업대 마커 자리는 현장에서 맞춘다)
+      line_scan_topic: "/scan_merge"
+      camera_frame: "camera1_color_optical_frame"
+      tag_tf_as_detection: true
+      external_detection_rotation_pitch: 1.57
+      external_detection_rotation_roll: 0.0
+      external_detection_rotation_yaw: 0.0
+      external_detection_translation_x: -0.72
+      external_detection_translation_y: 0.0
       # 보드 CN 코드(conveyor_auto_move_cmd): H 리프트는 2 가 최대 높이, 0 이 원점
       lift_action_mode: 2
 
@@ -606,6 +616,16 @@ docking_server:
       staging_x_offset: -1.4
       staging_yaw_offset: 0.0
       use_external_detection_pose: false
+      # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (lidar = 위 ㄷ 자 포트 | lidar_line | tag | aruco | ar_track_alvar, 처음 값은 lidar).
+      # 라이다 직선: 충전 도크와 같은 스캔. 카메라 마커: 전방 RealSense 마커 TF 를 충전 도크와 같은 검출 자세로 본다 (작업대 마커 자리는 현장에서 맞춘다)
+      line_scan_topic: "/scan_merge"
+      camera_frame: "camera1_color_optical_frame"
+      tag_tf_as_detection: true
+      external_detection_rotation_pitch: 1.57
+      external_detection_rotation_roll: 0.0
+      external_detection_rotation_yaw: 0.0
+      external_detection_translation_x: -0.72
+      external_detection_translation_y: 0.0
       lift_action_mode: 0
 
     controller:

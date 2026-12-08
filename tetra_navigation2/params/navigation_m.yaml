@@ -343,9 +343,11 @@ collision_monitor:
     # 제자리 회전: 뒤 모서리가 쓸고 가는 반경 0.465 m + 여유를 감싸는 팔각형 (앞뒤·좌우 0.5 m).
     # 도킹·언도킹은 docking_server 가 cmd_vel_nav2 로 바로 보내 이 다각형을 거치지 않는다. 웹 조그(cmd_vel_manual)도 거치지 않는다.
     # M 실기 미검증: 처음 띄울 때 라이다가 차체를 찍어 다각형 안에 점이 남으면 로봇이 아예 움직이지 않는다 (collision_monitor_state 확인)
-    # 전방 라이다(scan)만 소스다. 후방 Cyglidar(scan2)는 신형 M 에만 있어 소스로 넣지 않았다(없는 토픽은 항상 정지).
-    # 그래서 뒤쪽은 전방 라이다 시야에 들어오는 만큼만 본다
-    polygons: ["VelocityPolygonHalt", "VelocityPolygonStop"]
+    # 뒤쪽 소스 (2026-12-08, H·MH·S 처럼 뒤를 보고 '막혔을 때 후진'을 연다): 신형 M 뒤 Cyglidar(scan2, use_cyglidar), 구형 M 뒤 초음파 4 개
+    # (range_points_rl·rr 뒤, dl·dr 뒤 모서리 옆, use_ultrasonic. 0.5 m 안에 무언가 있을 때만 한 점). local costmap 과 같은 소스다.
+    # 한 로봇에는 둘 중 하나만 있어 뒤 소스는 source_timeout 0 으로 둔다: Jazzy 는 timeout 이 있는 소스가 안 오면 "invalid source" 로 늘 세운다.
+    # 대신 뒤 센서가 죽어도 마지막 값을 계속 쓴다 (실기에서 collision_monitor_state·/scan2·/range_points_* 를 본다).
+    polygons: ["VelocityPolygonHalt", "VelocityPolygonRearSonar", "VelocityPolygonStop"]
     VelocityPolygonHalt:
       type: "velocity_polygon"
       action_type: "stop"
@@ -380,6 +382,32 @@ collision_monitor:
         theta_min: -2.0
         theta_max: 2.0
       # 좌우는 회전 반경만큼 넓혀 후진하며 도는 동안 뒤 모서리가 쓸고 가는 자리도 본다
+      backward:
+        points: "[[0.24, 0.5], [0.24, -0.5], [-0.61, -0.5], [-0.61, 0.5]]"
+        linear_min: -2.0
+        linear_max: -0.02
+        theta_min: -2.0
+        theta_max: 2.0
+    # 초음파는 센서마다 한 점뿐이라(4 개 합쳐 최대 4 점) min_points 6 인 위 다각형으로는 절대 서지 않는다.
+    # 그래서 초음파만 보는(sources_names) min_points 1 다각형을 따로 둔다. 후진할 때만 뒤 정지 다각형과 같은 자리를 보고,
+    # 그 밖의 속도에서는 초음파 점이 닿을 수 없는 앞 2 m 의 작은 사각형이다 (velocity_polygon 은 모든 속도를 덮어야 한다).
+    # 뒤 RL·RR 은 뒤 끝(base_link x -0.39)에서 0.22 m 안, 옆 DL·DR 은 차체 옆에서 0.25 m 안이면 선다.
+    VelocityPolygonRearSonar:
+      type: "velocity_polygon"
+      action_type: "stop"
+      min_points: 1
+      visualize: True
+      enabled: True
+      polygon_pub_topic: "velocity_polygon_rear_sonar"
+      sources_names: ["sonar_rl", "sonar_rr", "sonar_dl", "sonar_dr"]
+      velocity_polygons: ["not_backward", "backward"]
+      holonomic: false
+      not_backward:
+        points: "[[2.0, 0.01], [2.0, -0.01], [1.98, -0.01], [1.98, 0.01]]"
+        linear_min: -0.02
+        linear_max: 2.0
+        theta_min: -2.0
+        theta_max: 2.0
       backward:
         points: "[[0.24, 0.5], [0.24, -0.5], [-0.61, -0.5], [-0.61, 0.5]]"
         linear_min: -2.0
@@ -426,12 +454,48 @@ collision_monitor:
         linear_max: 0.8
         theta_min: -1.5
         theta_max: 1.5
-    observation_sources: ["scan"]
+    observation_sources: ["scan", "scan2", "sonar_rl", "sonar_rr", "sonar_dl", "sonar_dr"]
     scan:
       type: "scan"
       topic: "scan"
       min_height: 0.15
       max_height: 2.0
+      enabled: True
+    scan2:
+      type: "scan"
+      topic: "/scan2"
+      min_height: 0.15
+      max_height: 2.0
+      source_timeout: 0.0
+      enabled: True
+    # 초음파 점은 센서 높이에 찍힌다 (base_footprint 기준 RL·RR 0.30 m, DL·DR 0.075 m): 높이로 거르지 않는다
+    sonar_rl:
+      type: "pointcloud"
+      topic: "/range_points_rl"
+      min_height: 0.0
+      max_height: 2.0
+      source_timeout: 0.0
+      enabled: True
+    sonar_rr:
+      type: "pointcloud"
+      topic: "/range_points_rr"
+      min_height: 0.0
+      max_height: 2.0
+      source_timeout: 0.0
+      enabled: True
+    sonar_dl:
+      type: "pointcloud"
+      topic: "/range_points_dl"
+      min_height: 0.0
+      max_height: 2.0
+      source_timeout: 0.0
+      enabled: True
+    sonar_dr:
+      type: "pointcloud"
+      topic: "/range_points_dr"
+      min_height: 0.0
+      max_height: 2.0
+      source_timeout: 0.0
       enabled: True
 
 docking_server:
@@ -556,6 +620,9 @@ docking_server:
       use_external_detection_pose: true
       marker_family: "tag36h11:"
       camera_frame: "camera"
+      # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (tag | aruco | ar_track_alvar | lidar_line). 라이다 직선은 뒤로 도킹하므로 뒤 Cyglidar.
+      # ㄷ 자 포트(lidar)는 쓰지 않는다: 포트 검출·진입 여유 계산이 앞으로 들어가는 로봇 기준이다 (tetra_docking lift_pocket.cpp)
+      line_scan_topic: "/scan2"
       # 보드 CN 코드(conveyor_auto_move_cmd): 1 올림, 0 내림. H 리프트는 2 가 최대 높이
       lift_action_mode: 1
       filter_coef: 0.1
@@ -568,6 +635,9 @@ docking_server:
       use_external_detection_pose: true
       marker_family: "tag36h11:"
       camera_frame: "camera"
+      # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (tag | aruco | ar_track_alvar | lidar_line). 라이다 직선은 뒤로 도킹하므로 뒤 Cyglidar.
+      # ㄷ 자 포트(lidar)는 쓰지 않는다: 포트 검출·진입 여유 계산이 앞으로 들어가는 로봇 기준이다 (tetra_docking lift_pocket.cpp)
+      line_scan_topic: "/scan2"
       lift_action_mode: 0
       filter_coef: 0.1
 

@@ -78,7 +78,11 @@ def _model_yaml(model):
 
 def _rear_topics(model):
     """뒤를 보는 스캔 토픽 (URDF laser_link2 / 뒤 SICK). H·MH 의 /scan_merge 는 앞뒤 라이다를 합친 것"""
-    return {'h': {'/scan_filtered_2', '/scan_merge'}, 'mh': {'/scan_filtered_2', '/scan_merge'}, 's': {'/scan2', 'scan2'}}[model]
+    return {
+        'h': {'/scan_filtered_2', '/scan_merge'}, 'mh': {'/scan_filtered_2', '/scan_merge'}, 's': {'/scan2', 'scan2'},
+        # M: 새 차체는 뒤 Cyglidar, 예전 차체는 뒤 초음파 (한 로봇에는 하나만 있다)
+        'm': {'/scan2', '/range_points_rl', '/range_points_rr', '/range_points_dl', '/range_points_dr'},
+    }[model]
 
 
 def _launch_module():
@@ -90,7 +94,7 @@ def _launch_module():
 
 def test_allowed_models_see_behind_in_costmap_and_collision_monitor():
     models = _launch_module()._REVERSE_DRIVING_MODELS
-    assert set(models) == {'h', 'mh', 's'}
+    assert set(models) == {'h', 'mh', 's', 'm'}
     for model in models:
         params = _model_yaml(model)
         rear = _rear_topics(model)
@@ -105,6 +109,29 @@ def test_allowed_models_see_behind_in_costmap_and_collision_monitor():
         assert any(float(halt[name]['linear_max']) < 0 for name in halt['velocity_polygons']), f'{model}: no reverse stop polygon'
 
 
+def test_m_rear_sources_do_not_stop_robot_when_variant_is_absent():
+    """M 은 차체마다 뒤 센서가 다르다 (Cyglidar 또는 초음파). 없는 쪽이 invalid source 로 로봇을 세우지 않게 source_timeout 0"""
+    monitor = _model_yaml('m')['collision_monitor']['ros__parameters']
+    rear = _rear_topics('m')
+    rear_sources = [name for name in monitor['observation_sources'] if str(monitor[name]['topic']) in rear]
+    assert {str(monitor[name]['topic']) for name in rear_sources} == rear
+    for name in rear_sources:
+        assert float(monitor[name]['source_timeout']) == 0.0, name
+
+
+def test_m_sonar_has_its_own_backward_stop_polygon():
+    """초음파는 센서마다 한 점이라 min_points 6 다각형으로는 서지 않는다 → 초음파 전용 min_points 1 후진 다각형"""
+    monitor = _model_yaml('m')['collision_monitor']['ros__parameters']
+    sonar = [name for name in monitor['observation_sources'] if str(monitor[name]['topic']).startswith('/range_points_')]
+    polygon = monitor['VelocityPolygonRearSonar']
+    assert 'VelocityPolygonRearSonar' in monitor['polygons']
+    assert polygon['action_type'] == 'stop' and int(polygon['min_points']) == 1
+    assert sorted(polygon['sources_names']) == sorted(sonar)
+    ranges = sorted((float(polygon[n]['linear_min']), float(polygon[n]['linear_max'])) for n in polygon['velocity_polygons'])
+    assert ranges[0][1] == ranges[1][0], 'velocity ranges must touch'
+    assert ranges[0][0] <= -0.5 and ranges[-1][1] >= 1.0
+
+
 def _resolve(params_file, reverse):
     from launch import LaunchContext
     module = _launch_module()
@@ -116,13 +143,13 @@ def _resolve(params_file, reverse):
     return os.path.basename(context.launch_configurations['reverse_params_file'])
 
 
-@pytest.mark.parametrize('model', ['h', 'mh', 's'])
+@pytest.mark.parametrize('model', ['h', 'mh', 's', 'm'])
 def test_launch_picks_reverse_overlay_for_allowed_models(model):
     assert _resolve(os.path.join(PARAMS_DIR, f'navigation_{model}.yaml'), 'true') == 'reverse_allowed.yaml'
     assert _resolve(os.path.join(PARAMS_DIR, f'navigation_{model}.yaml'), 'false') == 'forward_only.yaml'
 
 
-@pytest.mark.parametrize('model', ['m', 'sm', 'edu'])
+@pytest.mark.parametrize('model', ['sm', 'edu'])
 def test_launch_refuses_reverse_without_rear_sensing(model):
     assert _resolve(os.path.join(PARAMS_DIR, f'navigation_{model}.yaml'), 'true') == 'forward_only.yaml'
 

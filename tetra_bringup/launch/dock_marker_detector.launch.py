@@ -14,8 +14,9 @@ AprilTag(apriltag_ros)는 충전기 보호 구역·도킹 버튼도 쓰므로 �
   marker_size  마커 검은 정사각형 한 변 (m)
 """
 
+from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, LogInfo, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -30,22 +31,57 @@ def camera_for_model(model: str) -> tuple:
     return USB_CAMERA if model.lower() in USB_CAMERA_MODELS else REALSENSE_COLOR
 
 
-def aruco_nodes(image_topic: str, info_topic: str, camera_frame: str, marker_size: float) -> list:
-    detector = Node(
+# aruco 검출기에 넘기는 왜곡 보정 영상 (rectify 노드 출력)
+ARUCO_RECT_IMAGE = '/dock_aruco/image_rect'
+
+
+def _package_installed(package: str) -> bool:
+    try:
+        get_package_share_directory(package)
+        return True
+    except PackageNotFoundError:
+        return False
+
+
+def aruco_nodes(image_topic: str, info_topic: str, camera_frame: str, marker_size: float, rectify: bool = None) -> list:
+    """aruco_ros marker_publisher (+ 왜곡 보정).
+
+    aruco_ros 는 camera_info D 가 정확히 4 개일 때만 왜곡 계수를 쓰고, usb_cam·RealSense 의 plumb_bob(5 개)이면
+    "length of camera_info D vector is not 4, assuming zero distortion" 경고와 함께 왜곡을 버린다 (2026-12-08 dock_aruco 로그).
+    그래서 image_proc rectify_node 로 보정한 영상을 넘기고 image_is_rectified 로 P(보정 영상의 투영)를 쓰게 한다.
+    image_proc 가 없으면 예전처럼 원본 영상(왜곡 무시)으로 띄운다.
+    """
+    if rectify is None:
+        rectify = _package_installed('image_proc')
+    nodes = []
+    detector_image = image_topic
+    if rectify:
+        nodes.append(Node(
+            package='image_proc',
+            executable='rectify_node',
+            name='dock_aruco_rectify',
+            output='screen',
+            parameters=[{'interpolation': 1}],
+            remappings=[('image', image_topic), ('camera_info', info_topic), ('image_rect', ARUCO_RECT_IMAGE)],
+        ))
+        detector_image = ARUCO_RECT_IMAGE
+    else:
+        nodes.append(LogInfo(msg='image_proc 가 없어 ArUco 검출기가 카메라 왜곡을 보정하지 않습니다 (sudo apt install ros-jazzy-image-proc)'))
+    nodes.append(Node(
         package='aruco_ros',
         executable='marker_publisher',
         name='dock_aruco',
         output='screen',
         parameters=[{
             'marker_size': marker_size,
-            # camera_info 의 왜곡 계수를 쓴다 (M 후면 usb_cam 은 왜곡이 크다)
-            'image_is_rectified': False,
+            'image_is_rectified': rectify,
             'reference_frame': '',
             'camera_frame': camera_frame,
         }],
-        remappings=[('/image', image_topic), ('/camera_info', info_topic)],
-    )
-    return [detector, relay_node('aruco', '/dock_aruco/markers')]
+        remappings=[('/image', detector_image), ('/camera_info', info_topic)],
+    ))
+    nodes.append(relay_node('aruco', '/dock_aruco/markers'))
+    return nodes
 
 
 def alvar_nodes(image_topic: str, info_topic: str, marker_size: float) -> list:

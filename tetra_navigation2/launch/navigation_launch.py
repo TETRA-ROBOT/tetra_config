@@ -74,8 +74,9 @@ def _resolve_algorithm_params(context, algorithms_dir: str):
 
 # 관리자 설정 → 주행 설정 "막혔을 때 후진" (관제 API 가 reverse_driving:=true 로 넘긴다, TetraSingleManagement lib/robot/reverse-driving.ts).
 # 뒤를 보는 센서가 지역 costmap(BackUp 충돌 검사)과 collision_monitor(후진 정지 다각형) 둘 다에 있는 모델만 허용한다.
-# M 은 뒤 초음파·Cyglidar 가 지역 costmap 에만 있고, SM·EDU 는 뒤 센서가 없다. 관제 쪽 표와 같게 둔다 (한쪽을 고치면 다른 쪽도)
-_REVERSE_DRIVING_MODELS = ('h', 'mh', 's')
+# M 은 2026-12-08 부터 뒤 Cyglidar(/scan2)·뒤 초음파(/range_points_*)를 collision_monitor 에도 넣었다. SM·EDU 는 뒤 센서가 없다.
+# 관제 쪽 표와 같게 둔다 (한쪽을 고치면 다른 쪽도)
+_REVERSE_DRIVING_MODELS = ('h', 'mh', 's', 'm')
 _REVERSE_BT_FILES = (
     'navigate_to_pose_w_replanning_and_recovery_reverse.xml',
     'navigate_through_poses_w_replanning_and_recovery_reverse.xml',

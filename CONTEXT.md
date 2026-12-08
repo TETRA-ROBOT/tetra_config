@@ -66,11 +66,16 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
    **막혔을 때 후진** (런치 인자 `reverse_driving`, 기본 false, 2026-12-07, 관제 옵션 `allow_reverse_driving`): `navigation_launch.py` `_resolve_reverse_params` 가
    `params/reverse_driving/reverse_allowed.yaml`(bt_navigator 기본 BT 를 `*_reverse.xml` 로, MPPI `FollowPath.vx_min: -0.2`) 또는 `forward_only.yaml`(`vx_min: 0.0`)을
    controller_server·bt_navigator 에 덧씌운다 (알고리즘 덧씌우기 뒤). `_reverse.xml` 은 TETRA BT 의 복구 RoundRobin 을 costmap 초기화 → Wait 5 s → BackUp 0.25 m·0.05 m/s(10 s) 순서로 바꾼 것이다 (Spin 없음).
-   **허용 모델 `_REVERSE_DRIVING_MODELS` = h·mh·s**: 뒤쪽이 local costmap 과 collision_monitor 둘 다에 들어온다 (H·MH 뒤 SICK → `/scan_filtered_2`·`/scan_merge`, S 뒤 Cyglidar `/scan2`). BackUp 은 local costmap footprint 로,
-   cmd_vel 은 collision_monitor 뒤쪽 정지 다각형으로 한 번 더 막힌다. M(뒤 초음파·Cyglidar 는 local costmap 에만), SM(Cyglidar 주석 처리), EDU(뒤 센서 없음)는 true 여도 forward_only 로 뜬다.
+   **허용 모델 `_REVERSE_DRIVING_MODELS` = h·mh·s·m**: 뒤쪽이 local costmap 과 collision_monitor 둘 다에 들어온다 (H·MH 뒤 SICK → `/scan_filtered_2`·`/scan_merge`, S 뒤 Cyglidar `/scan2`). BackUp 은 local costmap footprint 로,
+   cmd_vel 은 collision_monitor 뒤쪽 정지 다각형으로 한 번 더 막힌다. SM(Cyglidar 주석 처리, 2026-08-19 SM 처음 들여올 때부터. 하드웨어는 앞 Kanavi 뿐), EDU(뒤 센서 없음)는 true 여도 forward_only 로 뜬다.
+   **M (2026-12-08)**: 새 차체는 뒤 Cyglidar(`/scan2`, use_cyglidar), 예전 차체는 뒤 초음파(`/range_points_{rl,rr,dl,dr}`, 0.5 m 안일 때만 점 하나)라 `navigation_m.yaml` collision_monitor 에 둘 다 넣고
+   `source_timeout: 0.0` 으로 둔다 (Jazzy 는 소스가 늦으면 'invalid source' 로 로봇을 세운다. 없는 쪽이 그렇게 된다). 후진 정지 다각형(Halt backward, 뒤 -0.61 m)은 예전부터 있었다.
+   초음파는 센서마다 한 점(4 개 합쳐 최대 4 점)이라 min_points 6 인 Halt 로는 서지 않아, 초음파만 보는(`sources_names`) min_points 1 `VelocityPolygonRearSonar`(후진 때만 같은 뒤 자리)를 더했다.
+   드라이버는 0.5 m 안에 없으면 빈 구름을 계속 내므로 지나간 장애물은 지워진다. 도메인 77 에서 단독 collision_monitor 로 확인: 뒤 센서 없음 → 후진 통과, 뒤 0.15 m 초음파 → 후진 0·전진 통과, 빈 구름 → 다시 후진.
+   그 대신 M 은 뒤 센서가 끊겨도 collision_monitor 가 알려 주지 않는다. 실기에서 `collision_monitor_state` 로 뒤 장애물에 STOP 이 나는지 본다.
    **기본(false)도 바뀌었다**: 예전에는 controller_mppi.yaml 의 `vx_min: -0.35` 로 MPPI 를 고르면 뒤 센서 없는 모델도 후진했다. 이제 후진을 켠 허용 모델만 MPPI 가 후진한다. RPP·DWB 는 `FollowPath.vx_min` 을 선언하지 않아 무시된다.
    파일이 설치되지 않았으면(launch 폴더는 symlink 라 바로 바뀌지만 params·BT 는 `colcon build --packages-select tetra_navigation2` 가 필요) 경고와 함께 `algorithms/none.yaml` 로 뜬다.
-   시험 `python3 -m pytest tetra_bringup/test/test_reverse_driving.py` (BT 노드 이름을 Jazzy `nav2_tree_nodes.xml` 로, 모델별 뒤 센서 연결, 런치 선택). 도메인 77 에서 H(true → reverse BT·vx_min -0.2, 모든 노드 active)·M(true → 거부, 기본 BT·0.0)을 띄워 확인했다.
+   시험 `python3 -m pytest tetra_bringup/test/test_reverse_driving.py` (BT 노드 이름을 Jazzy `nav2_tree_nodes.xml` 로, 모델별 뒤 센서 연결, 런치 선택). 도메인 77 에서 H(true → reverse BT·vx_min -0.2, 모든 노드 active)·M(true → 거부, 기본 BT·0.0)을 띄워 확인했다 (2026-12-07, M 은 12-08 부터 허용 모델).
 9. **MH EKF·라이다 합치기** (2026-11-24 맵핑 품질 분석): `ekf_mh.yaml` 은 H 와 같게 바퀴 x·y 변화량(differential)만 받고 회전은 IMU 자이로가 맡는다(60 Hz).
    예전에는 바퀴 yaw 를 절대값으로 받고 `/odom` 공분산이 0 이라 EKF 가 바퀴 방향을 그대로 따라, 회전 때 미끄럼만큼 지도 바깥 벽이 0.3~0.5 m 어긋나고 이중으로 그려졌다.
    `dual_laser_merger` 는 MH 만 odom 움직임 보정(`fixed_frame: odom`)을 쓰는데 `tolerance` 가 TF 대기 시간이기도 해서 0.01 이면 늦은 EKF TF 마다 합친 스캔을 버렸다 → 0.1(짝짓기 벌점 표준값).
@@ -140,7 +145,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       그래서 관제는 저장할 때 `/rtabmap/get_map`(nav_msgs/GetMap, 서 있어도 지금 그래프로 만들어 줌)으로 받는다. 2026-12-03 H 에서 '지도가 갱신되지 않고 있습니다' 로 저장이 두 번 막힌 원인.
       **map→odom 은 RTAB-Map 이 낸다.** 2D 주행 런치(AMCL)가 떠 있으면 map→odom 이 둘이 되어 화면에 로봇이 둘 보인다 (2026-12-03 H: 12-02 16:44 에 띄운 2D Nav2 가 3D 매핑 10:42~11:02 내내 떠 있었음).
       관제가 RTAB-Map 을 띄우기 전에 2D Nav2·SLAM 런치를, 2D 로 돌아갈 때 RTAB-Map 을 내린다 (TetraSingleManagement `services/map-odom-sources.ts`). 손으로 띄울 때도 둘을 같이 두지 않는다.
-      `point_cloud_assembler`(입력 `/cloud`)는 아무도 `/cloud` 를 내지 않아 5 초마다 경고만 남긴다 (쓰는 곳 없음).
+      `point_cloud_assembler` 는 `tetra_rtabmap.launch.py` 에서 뺐다 (2026-12-08): 입력 `/cloud` 를 아무도 내지 않아 쓰는 곳이 없었고, 2026-12-07 14:07 에 abort 로 죽어 apport 창이 키오스크를 가렸다.
+      손으로 쓰는 `tetra_rtabmap_mapping.launch.py` 의 assembler 는 그대로다 (거기서는 lidar_topic 을 받아 rtabmap 이 assembled_cloud 를 쓴다).
     - Cartographer 3D(`cartographer_3d_mapping.launch.py` + `config/tetra_realsense_3d.lua`): RealSense 점구름 + `/imu/data`(tracking_frame imu_link) + EKF 오도메트리 + 2D 스캔(H·MH `/scan_merge`).
       RealSense 는 시야 87°·4 m 라 넓은 곳에서 혼자서는 스캔 맞춤이 약해 2D 스캔을 같이 넣었다. `publish_frame_projected_to_2d` 로 map→odom 에 기울기를 싣지 않는다.
       2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.
@@ -174,9 +180,21 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     - **ArUco·AR 태그 검출기는 브링업에 넣지 않았다.** `tetra_bringup/launch/dock_marker_detector.launch.py`(인자 `marker:=aruco|ar_track_alvar`, `model`, `marker_size` m)를
       관제 API 가 필요할 때 띄우고 끈다. 그래서 방식을 바꿔도 브링업을 다시 띄우지 않고, 안 쓰는 검출기가 영상을 처리하지 않는다. AprilTag 는 충전기 보호 구역·도킹 버튼도 써서 그대로 늘 뜬다.
       카메라: m·s 후면 usb_cam(`/camera/image_raw`, 프레임 `camera`), 나머지 전방 RealSense 컬러(`/camera1/color/image_raw`, `camera1_color_optical_frame`).
-      aruco: aruco_ros `marker_publisher`(노드 `dock_aruco`, camera_info 왜곡 사용) → `/dock_aruco/markers`. ar_track_alvar: `individualMarkersNoKinect`(노드 `dock_alvar`, cm 단위라 ×100) → `/dock_alvar/ar_pose_marker`.
+      aruco: aruco_ros `marker_publisher`(노드 `dock_aruco`) → `/dock_aruco/markers`. aruco_ros 는 camera_info D 가 정확히 4 개일 때만 왜곡을 쓰고 아니면 0 으로 본다
+      ('length of camera_info D vector is not 4' 경고, 우리 카메라는 5 개 plumb_bob) → image_proc 이 설치돼 있으면 `rectify_node`(노드 `dock_aruco_rectify`, `/dock_aruco/image_rect`)로 편 영상을 `image_is_rectified: true` 로 넘긴다 (2026-12-08, 없으면 예전처럼 원본 + 로그).
+      시험 `python3 -m pytest tetra_bringup/test/test_dock_marker_detector.py`. ar_track_alvar: `individualMarkersNoKinect`(노드 `dock_alvar`, cm 단위라 ×100) → `/dock_alvar/ar_pose_marker`.
       둘 다 tetra_util `tetra_dock_markers` marker_relay 가 AprilTag 축으로 돌려 TF `aruco:<id>`·`alvar:<id>` 와 `/dock_markers/<marker>/detections` 를 낸다.
       ar_track_alvar 는 `tetra_dependency/ar_track_alvar`(Jazzy 이식, README). 손으로 띄울 때는 도메인을 확인한다.
     - **라이다 직선 도킹 스캔**: `tetra_navigation2/params/navigation_{edu,h,mh,m,s,sm}.yaml` 의 `tetra_charging_dock`(EDU 는 `tetra_backoff_dock` 도)에 `line_scan_topic`
       (edu /scan, h·mh /scan_merge, m /scan2, s /scan_filtered, sm /scan). 비우면 그 인스턴스는 lidar_line 을 거부한다. 선분 길이·기준 자리는 관제가 목표마다 넣으므로 YAML 기본값은 관제 없이 도킹할 때만 쓰인다.
       M 은 뒤로 도킹해(`/scan2` = 뒤 Cyglidar) 그 센서가 충전기 판을 봐야 한다. 실기에서 어느 스캔이 판을 잘 보는지 아직 확인하지 않았다.
+    - **작업대 도크** `tetra_lift_load_dock`·`tetra_lift_unload_dock`(관제 LOAD·UNLOAD·WORKSTATION 위치): 2026-12-08 부터 모든 모델 `navigation_*.yaml` 에 같은 플러그인으로 있다
+      (예전에는 M·H 뿐이라 MH·EDU·S·SM 은 그 위치로 도킹하면 실패했다). 방식은 관제가 위치마다 넣고, 모델마다 다른 값만 YAML 에 둔다:
+      | 모델 | 처음 방식 | line_scan_topic | ㄷ 자 포트(pocket_scan_topic) | 마커 → 도크(tag_tf_as_detection, translation_x) | lift_action_mode(적재·내리기) |
+      |---|---|---|---|---|---|
+      | h | lidar(포트) | /scan_merge | /scan_merge | 켬, -0.72 (충전 도크 값) | 2 · 0 |
+      | m | tag | /scan2 (뒤로 도킹) | 없음: 포트 계산이 앞으로 들어가는 기준 | 끔 (예전 그대로 마커 자세) | 1 · 0 |
+      | mh | tag | /scan_merge | 없음: 리프트가 허리 | 켬, -0.645 | -1 (보내지 않음) |
+      | edu·sm | tag | /scan | 없음: 적재 리프트 없음 | 켬, -0.34 | -1 |
+      | s | tag | /scan_filtered | 없음: 적재 리프트 없음 | 켬, -0.34 (SM 값, S 실기 미측정) | -1 |
+      마커 자리·staging(-0.7)·도착 폭은 작업대마다 다르므로 실기에서 맞춘다. 시뮬레이션(tetra_lab navigation_sim.yaml)에는 아직 작업대 도크가 없다.

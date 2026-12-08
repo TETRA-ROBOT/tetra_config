@@ -118,17 +118,8 @@ def launch_setup(context, *args, **kwargs):
         'Vis/MinInliers', '0', #add...not used 3D images..
     ])
 
-    rtabmap_util = Node(
-        package='rtabmap_util',
-        executable='point_cloud_assembler',
-        output='screen',
-        parameters=[{
-            'max_clouds': 20,
-            'assembling_time': 0.1,
-            'fixed_frame_id': 'map',
-            'use_sim_time': use_sim_time,
-        }]
-    )
+    # point_cloud_assembler 는 띄우지 않는다: rtabmap 이 lidar_topic 을 바로 받고 아무도 /cloud 를 내지 않아 경고만 남겼고,
+    # 2026-12-07 14:07 끌 때 abort(SIGABRT)해 Ubuntu 오류 창(apport)이 키오스크 위에 떴다. 모아 쓰려면 tetra_rtabmap_mapping.launch.py 를 본다
 
     rtabmap_slam = Node(
         package='rtabmap_slam',
@@ -177,10 +168,7 @@ def launch_setup(context, *args, **kwargs):
         output='screen'
     )
 
-    actions = [
-        rtabmap_util,
-        rtabmap_slam,
-    ]
+    actions = [rtabmap_slam]
 
     if mapping == 'false':
         # rtabmap 이 뜬 뒤 저장된 지도를 한 번 낸다. RViz 는 화면 없는 로봇에서 늘 띄우지 않는다 (rviz:=true 일 때만)
