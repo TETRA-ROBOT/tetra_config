@@ -78,7 +78,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
    시험 `python3 -m pytest tetra_bringup/test/test_reverse_driving.py` (BT 노드 이름을 Jazzy `nav2_tree_nodes.xml` 로, 모델별 뒤 센서 연결, 런치 선택). 도메인 77 에서 H(true → reverse BT·vx_min -0.2, 모든 노드 active)·M(true → 거부, 기본 BT·0.0)을 띄워 확인했다 (2026-12-07, M 은 12-08 부터 허용 모델).
 9. **MH EKF·라이다 합치기** (2026-11-24 맵핑 품질 분석): `ekf_mh.yaml` 은 H 와 같게 바퀴 x·y 변화량(differential)만 받고 회전은 IMU 자이로가 맡는다(60 Hz).
    예전에는 바퀴 yaw 를 절대값으로 받고 `/odom` 공분산이 0 이라 EKF 가 바퀴 방향을 그대로 따라, 회전 때 미끄럼만큼 지도 바깥 벽이 0.3~0.5 m 어긋나고 이중으로 그려졌다.
-   `dual_laser_merger` 는 MH 만 odom 움직임 보정(`fixed_frame: odom`)을 쓰는데 `tolerance` 가 TF 대기 시간이기도 해서 0.01 이면 늦은 EKF TF 마다 합친 스캔을 버렸다 → 0.1(짝짓기 벌점 표준값).
+   `dual_laser_merger` 는 odom 움직임 보정(`fixed_frame: odom`)을 쓰는데 `tolerance` 가 TF 대기 시간이기도 해서 0.01 이면 늦은 EKF TF 마다 합친 스캔을 버렸다 → 0.1(짝짓기 벌점 표준값).
+   **H·MH 모두 `bringup_common.dual_laser_merger_node()` 하나를 쓴다** (2026-12-08). H 는 예제 `demo_laser_merger.launch.py`(뒤 라이다 `laser_2_x_offset` -4 cm, 0.01, 컴포넌트 컨테이너)를
+   그대로 띄워, 관제 센서 장착 위치 화면(원본 스캔 + URDF)과 지도(/scan_merge)가 뒤 라이다만 4 cm 달랐다. 장착 보정은 URDF(센서 장착 위치)에만 두고 노드 오프셋은 0 이다 (`test/test_laser_merger.py`).
    바퀴 배율 보정(`~/.config/tetra/wheel_odom_scale.txt`, 관리자 "바퀴 오도메트리 보정")은 MH 에서 아직 하지 않았다.
 10. **MH GPIO 컨트롤러는 기본으로 끈다** (`use_gpio_controller` 기본 false, 2026-11-24). 켜면 `tetra_gpio_controller` 가 출력 0~7 의 0→1 을
     리프트 L0·L8, 팬 90°·0°, 틸트 80°·0°, 팔 원점·접기 명령으로 쓰고 출력을 0 으로 되돌린다. 웹의 팬틸트 범위·팔 충돌 검사를 거치지 않으니 켤 때 주의.

@@ -17,6 +17,7 @@ from launch_ros.actions import Node
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
 from bringup_common import (  # noqa: E402
+    dual_laser_merger_node,
     ekf_node,
     depth_point_cloud_xyz_node,
     joint_state_publisher_node,
@@ -240,47 +241,7 @@ def generate_launch_description():
             parameters=[shadow_filter_params],
         )
 
-    laser_merger_node = Node(
-        package='dual_laser_merger',
-        executable='dual_laser_merger_node',
-        name='dual_laser_merger',
-        output='screen',
-        parameters=[{
-            'laser_1_topic': '/scan_filtered_1',
-            'laser_2_topic': '/scan_filtered_2',
-            'merged_scan_topic': '/scan_merge',
-            'target_frame': 'laser_merge',
-            # 앞·뒤 스캔은 최대 33 ms 차이로 짝지어진다. 도는 중(0.8 rad/s)에는 1.5° 어긋나므로 odom 으로 같은 시각에 맞춘다
-            # (dual_laser_merger fixed_frame, 0002 패치 필요)
-            'fixed_frame': 'odom',
-            'laser_1_x_offset': 0.0,
-            'laser_1_y_offset': 0.0,
-            'laser_1_yaw_offset': 0.0,
-            # 뒤 라이다를 laser_link2 x 로 -4 cm 옮기던 값은 이 로봇에서 앞 라이다와 3.4 cm 어긋나게 만들었다
-            # (2026-11-20 정지 스캔 ICP: URDF 만 쓰면 겹치는 벽 차이 6 mm, -0.04 를 넣으면 34 mm). 외부 보정은 URDF 에 둔다
-            'laser_2_x_offset': 0.0,
-            'laser_2_y_offset': 0.0,
-            'laser_2_yaw_offset': 0.0,
-            # odom 움직임 보정은 스캔 시각의 odom TF 를 이 시간만큼 기다린다. 0.01 이면 EKF TF 가 10~20 ms 늦을 때마다
-            # 'extrapolation into the future' 로 합친 스캔을 버려 /scan_merge 가 15 Hz → 12 Hz 로 줄었다 (2026-11-24 맵핑 중 초당 1.6 번).
-            # 같은 값이 앞·뒤 스캔 짝짓기 벌점(ApproximateTime age penalty)이라 표준 기본값 0.1 로 둔다
-            'tolerance': 0.1,
-            'queue_size': 1000,
-            'angle_increment': 0.005818,  # 0.333 deg = SICK TiM5xx 해상도. 0.001 이면 6284칸 중 85% 가 inf 라 AMCL max_beams 60 이 유효 빔 7개만 쓴다
-            'scan_time': 0.067,
-            'range_min': 0.01,
-            'range_max': 20.0,
-            'min_height': -1.0,
-            'max_height': 1.0,
-            'angle_min': -3.141592654,
-            'angle_max': 3.141592654,
-            'inf_epsilon': 1.0,
-            'use_inf': True,
-            'allowed_radius': 0.45,
-            'enable_shadow_filter': False,
-            'enable_average_filter': False,
-        }],
-    )
+    laser_merger_node = dual_laser_merger_node()
 
     # Autonics 보정 깊이(16UC1 mm, camera_depth_frame = 광학 프레임, 드라이버가 camera_link 아래에 static TF 로 낸다)
     # camera_info 는 영상 옆의 /camera/depth/camera_info(보정 전 내부 파라미터)를 받는다. 보정 뒤 값(camera_info_rect)과 fx·cx 차이가 0.2 % 안이다

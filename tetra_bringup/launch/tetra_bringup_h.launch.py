@@ -14,6 +14,7 @@ from launch_ros.actions import Node
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
 from bringup_common import (  # noqa: E402
+    dual_laser_merger_node,
     ekf_node,
     joint_state_publisher_node,
     joystick_node,
@@ -169,11 +170,8 @@ def generate_launch_description():
             front_filter,
             rear_filter,
 
-            # laser merge
-            IncludeLaunchDescription(
-            PythonLaunchDescriptionSource(
-                [get_package_share_directory('dual_laser_merger'), '/demo_laser_merger.launch.py']),
-            ),
+            # 앞·뒤 라이다 합치기. MH 와 같은 설정 (보정은 URDF 에만, bringup_common 설명)
+            dual_laser_merger_node(),
             
             # realsense D455
             IncludeLaunchDescription(
