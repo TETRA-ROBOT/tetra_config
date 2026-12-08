@@ -103,6 +103,7 @@ EKF 주기: M·EDU·S·SM 50 Hz, H·MH 60 Hz (`params/ekf_<모델>.yaml`).
 | `use_cyglidar` | `false` | 신형 M: 뒤 Cyglidar D2 |
 | `emg_releases_servo` | `use_ultrasonic` 값 | 비상정지 버튼으로 서보 풀기 (뒤 서보 버튼이 없는 구형 M) |
 | `use_realsense` | `false` | RealSense (장착된 경우만) |
+| `use_conveyor` | `false` | 컨베이어 리프트를 단 M: 옵션 보드 상태(`/conveyor_sensor`, `/conveyor_movement`) 발행. 리프트·컨베이어 서비스는 이 값과 상관없이 열려 있음 |
 
 ```bash
 # 신형 M (Cyglidar, 초음파 없음)

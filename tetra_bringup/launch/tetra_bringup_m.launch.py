@@ -70,7 +70,9 @@ def generate_launch_description():
         output='screen',
         parameters=[
             {"port": LaunchConfiguration('power_port')},
-            {"conveyor_option": False},
+            # 컨베이어 리프트를 단 M 만 켠다 (use_conveyor:=true). 켜야 /conveyor_sensor·/conveyor_movement 가 나와
+            # 관제의 싣기·내리기가 적재 상태를 안다. 리프트·컨베이어 서비스는 이 값과 상관없이 늘 열려 있다
+            {"conveyor_option": ParameterValue(LaunchConfiguration('use_conveyor'), value_type=bool)},
             # 예전 M 은 후방 Cyglidar 대신 초음파로 뒤를 본다 (use_ultrasonic:=true use_cyglidar:=false)
             {"ultrasonic_option": ParameterValue(LaunchConfiguration('use_ultrasonic'), value_type=bool)}
         ]
@@ -118,6 +120,8 @@ def generate_launch_description():
                                   description='비상정지 버튼을 누르면 서보를 풀기 (구형 M)'),
             DeclareLaunchArgument('use_realsense', default_value='false',
                                   description='Realsense 카메라 실행 (M 기본값: 비활성)'),
+            DeclareLaunchArgument('use_conveyor', default_value='false',
+                                  description='컨베이어 리프트 옵션 보드 상태 발행 (/conveyor_sensor, /conveyor_movement)'),
             *serial_port_actions({'wheel': '/dev/ttyS0', 'power': '/dev/ttyS1', 'imu': '/dev/IMU'}),
             tetra_wheel_driver_node,
             ekf_localization_node,
