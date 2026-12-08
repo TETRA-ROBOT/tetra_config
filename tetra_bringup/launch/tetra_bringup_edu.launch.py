@@ -16,6 +16,7 @@ from tetra_serial_ports import serial_port_actions  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
     joint_state_publisher_node,
+    joy_profile_parameter,
     joystick_node,
     lidar_dock_detector_node,
     realsense_apriltag_node,
@@ -42,6 +43,8 @@ def generate_launch_description():
             {
                 # 바퀴 반지름·간격을 모델별로 고른다. 빠지면 M 값으로 주행해 회전 속도와 오도메트리가 틀어진다
                 "robot_model": "edu",
+                # 조이스틱 종류 (브링업 인자 joy_profile: logitech | dualsense). joy 노드와 같은 값을 본다
+                **joy_profile_parameter(),
                 # 포트는 serial_port_actions 가 ttyS0~5 를 스캔해 구동보드를 찾아 넣는다.
                 # 못 찾으면 EDU 배선 기본값 ttyS2 로 돌아간다 (드라이버 코드 기본값 ttyS0 은 다른 모델 배선)
                 "port": LaunchConfiguration('wheel_port'),

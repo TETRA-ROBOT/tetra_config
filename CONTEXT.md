@@ -200,3 +200,10 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       | edu·sm | tag | /scan | 없음: 적재 리프트 없음 | 켬, -0.34 | -1 |
       | s | tag | /scan_filtered | 없음: 적재 리프트 없음 | 켬, -0.34 (SM 값, S 실기 미측정) | -1 |
       마커 자리·staging(-0.7)·도착 폭은 작업대마다 다르므로 실기에서 맞춘다. 시뮬레이션(tetra_lab navigation_sim.yaml)에는 아직 작업대 도크가 없다.
+20. **조이스틱 종류** (브링업 인자 `joy_profile`, 기본 `logitech`, 2026-12-09): `tetra_bringup/launch/joystick_launch.py`(bringup_common 이 다시 내보냄)의 `joystick_node()` 가
+    `logitech` 이면 예전 그대로 `joy_node`, `dualsense`(PS5)면 `game_controller_node` 를 띄운다. 모델 런치 6개는 바퀴 드라이버 파라미터에 `**joy_profile_parameter()` 로 같은 값을 넘긴다
+    (드라이버가 joy 노드보다 먼저 나와도 읽히게 LaunchConfiguration 기본값을 준다). 로봇마다 robot.env `TETRA_LAUNCH_ARGS` 에 `joy_profile:=dualsense` 를 넣고 `start_real_robot.sh restart`.
+    DualSense 를 joy_node 로 읽지 않는 이유: SDL 이 hidraw(HIDAPI)로 읽는지 evdev(hid-playstation)로 읽는지에 따라 버튼 번호가 바뀐다(L1 9 ↔ 4). 버튼 해석·데드맨·끊김 감시는
+    tetra_driver CONTEXT 15번. 모르는 값이면 로그를 남기고 joy_node 로 띄운다. `auto` 는 두지 않았다 (메시지만으로 두 컨트롤러를 가릴 수 없고, 틀리면 다른 버튼이 데드맨이 된다).
+    블루투스 짝짓기는 관제 관리자 설정 → 연결 → 게임 컨트롤러. 브링업이 systemd 사용자 서비스로 떠 로그인 세션 밖이면 `/dev/input/event*` 를 못 읽는다 → `scripts/setup_game_controller_permission.sh`(input 그룹).
+    시험 `python3 -m pytest tetra_bringup/test/test_joystick_launch.py`. 도메인 77 에서 `joy_profile:=dualsense` 로 game_controller_node 가 뜨는 것까지 확인했다 (컨트롤러 없이).

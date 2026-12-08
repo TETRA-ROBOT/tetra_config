@@ -23,6 +23,8 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 from sensor_mounts import apply_saved_sensor_mounts
+# 조이스틱 노드는 joy_profile 에 따라 고르므로 따로 둔다. 모델 런치는 예전처럼 bringup_common 에서 가져간다
+from joystick_launch import joy_profile_parameter, joystick_node  # noqa: F401
 
 ROSBRIDGE_PORT = 9090
 
@@ -91,16 +93,6 @@ def robot_state_publisher_node(
         )]
 
     return OpaqueFunction(function=launch_setup)
-
-
-def joystick_node() -> Node:
-    """조이스틱 입력."""
-    return Node(
-        package='joy',
-        executable='joy_node',
-        output='screen',
-        parameters=[{'deadzone': 0.05}],
-    )
 
 
 # 관제 API 가 /ros/cam 으로 이 포트의 스트림을 중계하고, /ros/isValidCam 은 이 노드가 떠 있어야 메뉴에 카메라 버튼을 띄운다

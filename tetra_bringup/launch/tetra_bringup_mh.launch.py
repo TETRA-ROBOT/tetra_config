@@ -21,6 +21,7 @@ from bringup_common import (  # noqa: E402
     ekf_node,
     depth_point_cloud_xyz_node,
     joint_state_publisher_node,
+    joy_profile_parameter,
     joystick_node,
     realsense_apriltag_node,
     realsense_nav_cloud_node,
@@ -130,6 +131,8 @@ def generate_launch_description():
             {
                 # 바퀴 반지름·간격을 모델별로 고른다. 빠지면 M 값으로 주행해 회전 속도와 오도메트리가 틀어진다
                 "robot_model": "mh",
+                # 조이스틱 종류 (브링업 인자 joy_profile: logitech | dualsense). joy 노드와 같은 값을 본다
+                **joy_profile_parameter(),
                 "port": LaunchConfiguration('wheel_port'),
                 "ekf_option": True,  # default: False
             }
