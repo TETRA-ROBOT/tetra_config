@@ -588,6 +588,19 @@ docking_server:
       bumper_mask: 8
       bumper_grace: 1.5
       undock_bumper_mask: 1
+      # 접점 뒤 범퍼 풀기 (tetra_docking src/contact_settle.cpp): 충전 접점이 붙은 뒤 bumper_mask 범퍼가 눌려 있으면 접점은 둔 채
+      # 범퍼가 풀릴 때까지 contact_backoff_speed 로 물러난다 (최대 contact_backoff_max, contact_backoff_timeout 안, 접점이 끊기면 되돌아감).
+      # 도킹 서버 waitForCharge 안에서 하므로 wait_charge_timeout 보다 짧아야 한다. M 은 후진 도킹이라 뒤 범퍼(0x08)에서 앞으로 물러난다. 실기에서 확인한 뒤 켠다
+      contact_backoff: false
+      contact_backoff_speed: 0.02
+      contact_backoff_max: 0.03
+      contact_backoff_timeout: 4.0
+      # 범퍼 접촉 도킹 (src/bumper_contact.cpp): 충전 신호가 없는 충전기는 관제 도킹 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세 판정은 안 씀), 자세를 overtravel 지나도 안 눌리면 905
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       heading_priority_near: 0.15
       heading_priority_far: 0.30
 
@@ -618,6 +631,14 @@ docking_server:
 
     tetra_lift_load_dock:
       plugin: 'tetra_docking::TetraLiftDock'
+      # 범퍼 접촉 도킹 (tetra_docking src/lift_bumper.cpp): 관제 작업대 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 켜면 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세·포트 깊이 판정은 안 씀), 그보다 앞에서 눌리거나 자세를 overtravel 지나도 안 눌리면 905. M 은 후진 도킹이라 뒤 범퍼
+      bumper_topic: "bumper_data"
+      bumper_mask: 8
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       docking_threshold: 0.30
       staging_x_offset: -1.5
       staging_yaw_offset: 3.14159
@@ -633,6 +654,14 @@ docking_server:
 
     tetra_lift_unload_dock:
       plugin: 'tetra_docking::TetraLiftDock'
+      # 범퍼 접촉 도킹 (tetra_docking src/lift_bumper.cpp): 관제 작업대 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 켜면 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세·포트 깊이 판정은 안 씀), 그보다 앞에서 눌리거나 자세를 overtravel 지나도 안 눌리면 905. M 은 후진 도킹이라 뒤 범퍼
+      bumper_topic: "bumper_data"
+      bumper_mask: 8
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       docking_threshold: 0.30
       staging_x_offset: -1.5
       staging_yaw_offset: 3.14159

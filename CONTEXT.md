@@ -226,3 +226,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     M(점구름은 기본으로 나오지만 카메라가 0.10 m 로 낮아 바닥을 4~7° 로 스침)·EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널)은 거부한다. 빌드 전(패키지·enabled.yaml 없음)이면 꺼진 채 뜬다.
     기본 꺼짐: 실제 턱으로 시험하지 않았고, 실기 H 는 충전기 앞이라 바닥 오검출을 확인하지 못했다. 충전기 앞면은 올라가는 턱으로 찍힌다(녹화 재생 base x 0.78 m) → 켠 채 도킹을 실기로 본다.
     시험 `python3 -m pytest tetra_bringup/test/test_drop_detection.py`.
+22. **범퍼 접촉 도킹·접점 뒤 범퍼 풀기** (2026-12-10, tetra_util CONTEXT "범퍼 접촉 도킹과 접점 뒤 범퍼 풀기"): `params/navigation_{h,mh,edu,m}.yaml` docking_server.
+    - `tetra_charging_dock`: `contact_backoff`(H·MH true, EDU·M false = 실기 확인 전), `contact_backoff_speed` 0.02·`_max` 0.03·`_timeout` 4.0,
+      `bumper_as_contact` false(관제가 도킹 위치마다 넣음)·`bumper_contact_window` 0.15·`_overtravel` 0.05·`_hold` 0.1.
+    - `tetra_lift_load_dock`·`tetra_lift_unload_dock`: `bumper_topic` "bumper_data"·`bumper_mask`(1, M 은 뒤로 들어가 8)와 같은 bumper_contact_* 값. 예전에는 작업대 도크에 범퍼가 없었다.
+    - H·MH `wait_charge_timeout` 5 → 8 s: 범퍼 풀기(최대 4 s)가 waitForCharge 안에서 돈다.
+    - S·SM 은 YAML 에 범퍼가 없어(bumper_topic 없음) 범퍼 접촉을 켜는 요청을 플러그인이 거부한다.

@@ -537,6 +537,19 @@ docking_server:
       bumper_topic: "bumper_data"
       bumper_mask: 1
       bumper_grace: 1.5
+      # 접점 뒤 범퍼 풀기 (tetra_docking src/contact_settle.cpp): 충전 접점이 붙은 뒤 bumper_mask 범퍼가 눌려 있으면 접점은 둔 채
+      # 범퍼가 풀릴 때까지 contact_backoff_speed 로 물러난다 (최대 contact_backoff_max, contact_backoff_timeout 안, 접점이 끊기면 되돌아감).
+      # 도킹 서버 waitForCharge 안에서 하므로 wait_charge_timeout 보다 짧아야 한다. EDU 는 범퍼와 접점이 거의 같이 닿아, 물러나면 접점이 먼저 끊길 수 있다. 실기에서 확인한 뒤 켠다
+      contact_backoff: false
+      contact_backoff_speed: 0.02
+      contact_backoff_max: 0.03
+      contact_backoff_timeout: 4.0
+      # 범퍼 접촉 도킹 (src/bumper_contact.cpp): 충전 신호가 없는 충전기는 관제 도킹 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세 판정은 안 씀), 자세를 overtravel 지나도 안 눌리면 905
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       # 마지막 구간 heading 우선: 도크 자세 0.30 m 앞부터 제어 목표를 로봇 횡 위치로 점점 옮겨 0.15 m 안에서는 도크와 나란히 곧게 들어간다.
       # 제어 목표가 접점보다 약 0.3 m 안쪽이라, 끝까지 횡 오차를 줄이려 하면 검출 흔들림 1 cm 가 접촉 때 heading 5~9도가 된다
       # (실기 16:20 축 1 cm 안에서 -4도 -> +5.3도로 꺾여 범퍼가 먼저 닿음). 시뮬레이션(검출 잡음 1 cm, 1도): 접촉 heading 최대 5.5도 -> 0.9도,
@@ -612,6 +625,14 @@ docking_server:
     # 예전에는 이 모델에 정의가 없어 그 위치로 도킹하면 "dock plugin not found" 로 실패했다. 모든 모델이 같은 플러그인이다
     tetra_lift_load_dock:
       plugin: 'tetra_docking::TetraLiftDock'
+      # 범퍼 접촉 도킹 (tetra_docking src/lift_bumper.cpp): 관제 작업대 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 켜면 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세·포트 깊이 판정은 안 씀), 그보다 앞에서 눌리거나 자세를 overtravel 지나도 안 눌리면 905
+      bumper_topic: "bumper_data"
+      bumper_mask: 1
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       # 관제가 작업대 위치마다 목표 직전에 넣는다 (tag | aruco | ar_track_alvar | lidar_line). ㄷ 자 포트(lidar)는 pocket_scan_topic 이 없어 거부한다
       detection_source: "tag"
       marker_family: "tag36h11:"
@@ -632,6 +653,14 @@ docking_server:
 
     tetra_lift_unload_dock:
       plugin: 'tetra_docking::TetraLiftDock'
+      # 범퍼 접촉 도킹 (tetra_docking src/lift_bumper.cpp): 관제 작업대 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다.
+      # 켜면 도크 자세 window 앞부터 hold 넘게 눌리면 도착(자세·포트 깊이 판정은 안 씀), 그보다 앞에서 눌리거나 자세를 overtravel 지나도 안 눌리면 905
+      bumper_topic: "bumper_data"
+      bumper_mask: 1
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
       # 관제가 작업대 위치마다 목표 직전에 넣는다 (tag | aruco | ar_track_alvar | lidar_line). ㄷ 자 포트(lidar)는 pocket_scan_topic 이 없어 거부한다
       detection_source: "tag"
       marker_family: "tag36h11:"
