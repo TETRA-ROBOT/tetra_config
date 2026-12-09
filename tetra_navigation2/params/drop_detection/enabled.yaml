@@ -1,0 +1,6 @@
+# 턱·낭떠러지 감지를 켤 때 (런치 인자 drop_detection:=true, 모델 h·mh). navigation_launch.py(drop_detection_setup.py)가 collision_monitor 에만 덧씌운다.
+# 모델 YAML 의 drop_cloud 소스는 enabled: False 로 들어 있다 (노드 없이 켜면 소스가 조용해 로봇이 서므로). 이 파일은 그것만 켠다
+collision_monitor:
+  ros__parameters:
+    drop_cloud:
+      enabled: True

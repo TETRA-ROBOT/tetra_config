@@ -207,3 +207,12 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     tetra_driver CONTEXT 15번. 모르는 값이면 로그를 남기고 joy_node 로 띄운다. `auto` 는 두지 않았다 (메시지만으로 두 컨트롤러를 가릴 수 없고, 틀리면 다른 버튼이 데드맨이 된다).
     블루투스 짝짓기는 관제 관리자 설정 → 연결 → 게임 컨트롤러. 브링업이 systemd 사용자 서비스로 떠 로그인 세션 밖이면 `/dev/input/event*` 를 못 읽는다 → `scripts/setup_game_controller_permission.sh`(input 그룹).
     시험 `python3 -m pytest tetra_bringup/test/test_joystick_launch.py`. 도메인 77 에서 `joy_profile:=dualsense` 로 game_controller_node 가 뜨는 것까지 확인했다 (컨트롤러 없이).
+21. **턱·낭떠러지 감지** (런치 인자 `drop_detection`, 기본 false = 환경변수 `TETRA_DROP_DETECTION`, 2026-12-09, tetra_util `tetra_drop_detection` README):
+    `navigation_launch.py` 가 `launch/drop_detection_setup.py` 의 `resolve_drop_detection` 을 부른다. 허용 모델(`DROP_DETECTION_MODELS`) = **h·mh** (앞 RealSense 점구름이 브링업 기본으로 나오고 바닥을 base 약 0.7 m 부터 본다).
+    켜면 `drop_detector`(`/camera1/depth/color/points` → `/drop_detection/obstacles`, base_footprint 바닥 + 5 cm)를 띄우고 `params/drop_detection/enabled.yaml` 로 collision_monitor `drop_cloud.enabled` 만 켠다.
+    `navigation_{h,mh}.yaml` 의 local·global `obstacle_layer` 에는 `drop_cloud`(표시만, `min_obstacle_height -0.5`)가 늘 있다: 노드가 없으면 토픽이 조용할 뿐이다. 매 갱신 라이다 광선이 그 칸을 지우고 이 소스의 마지막 구름이 다시 찍는다.
+    collision_monitor 소스를 YAML 에서 켜 두지 않는 이유: Jazzy 는 켜진 소스가 source_timeout 동안 조용하면 로봇을 세운다 (도메인 77 단독 collision_monitor 로 확인: 꺼짐·노드 없음 → 통과, 켜짐·노드 없음 → invalid source STOP,
+    켜짐·평지 → 통과, 0.9 m 앞 낭떠러지·15 cm 턱 → STOP). 그래서 켜면 RealSense 가 Nav2 정지 조건이 된다 (점구름이 끊기면 섬).
+    M(RealSense 기본 꺼짐, 0.10 m 로 낮음)·S(점구름 꺼짐, 켜면 STVL 도 바뀜)·EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널)은 거부한다. 빌드 전(패키지·enabled.yaml 없음)이면 꺼진 채 뜬다.
+    기본 꺼짐: 실제 턱으로 시험하지 않았고, 실기 H 는 충전기 앞이라 바닥 오검출을 확인하지 못했다. 충전기 앞면은 올라가는 턱으로 찍힌다(녹화 재생 base x 0.78 m) → 켠 채 도킹을 실기로 본다.
+    시험 `python3 -m pytest tetra_bringup/test/test_drop_detection.py`.

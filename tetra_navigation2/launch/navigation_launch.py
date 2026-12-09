@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import sys
 
 import yaml
 from ament_index_python.packages import get_package_share_directory
@@ -24,11 +25,15 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PythonExpression
 from launch_ros.actions import LoadComposableNodes, SetParameter
 from launch_ros.actions import Node
 from launch_ros.descriptions import ComposableNode, ParameterFile
 from nav2_common.launch import RewrittenYaml
+
+# 같은 폴더의 런치 모듈 (tetra_bringup 의 tetra_serial_ports.py 와 같은 방식)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from drop_detection_setup import resolve_drop_detection  # noqa: E402
 
 
 # 관리자 설정 → 주행 설정에서 고른 경로 추적 제어기·전역 경로 계획기 (관제 API 가 controller:=, planner:= 로 넘긴다).
@@ -169,6 +174,8 @@ def generate_launch_description():
     planner_params = algorithm_params('planner')
     # 막혔을 때 후진 (_resolve_reverse_params). 알고리즘 파일 다음에 넣어 MPPI vx_min 을 덮는다
     reverse_params = algorithm_params('reverse')
+    # 턱·낭떠러지 감지 (drop_detection_setup.py). collision_monitor 의 drop_cloud 소스만 켠다
+    drop_params = algorithm_params('drop')
 
     stdout_linebuf_envvar = SetEnvironmentVariable(
         'RCUTILS_LOGGING_BUFFERED_STREAM', '1'
@@ -230,6 +237,11 @@ def generate_launch_description():
     declare_reverse_driving_cmd = DeclareLaunchArgument(
         'reverse_driving', default_value='false',
         description='Allow a short BackUp recovery and slow MPPI reversing (models with rear sensing only: h, mh, s)',
+    )
+
+    declare_drop_detection_cmd = DeclareLaunchArgument(
+        'drop_detection', default_value=EnvironmentVariable('TETRA_DROP_DETECTION', default_value='false'),
+        description='Stop at 10 cm+ steps up / drop-offs seen by the front depth camera (models h, mh; drop_detection_setup.py)',
     )
 
     declare_log_level_cmd = DeclareLaunchArgument(
@@ -329,7 +341,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params],
+                parameters=[configured_params, drop_params],
                 arguments=['--ros-args', '--log-level', log_level],
                 remappings=remappings,
             ),
@@ -418,7 +430,7 @@ def generate_launch_description():
                         package='nav2_collision_monitor',
                         plugin='nav2_collision_monitor::CollisionMonitor',
                         name='collision_monitor',
-                        parameters=[configured_params],
+                        parameters=[configured_params, drop_params],
                         remappings=remappings,
                     ),
                     ComposableNode(
@@ -460,6 +472,7 @@ def generate_launch_description():
     ld.add_action(declare_controller_cmd)
     ld.add_action(declare_planner_cmd)
     ld.add_action(declare_reverse_driving_cmd)
+    ld.add_action(declare_drop_detection_cmd)
     ld.add_action(OpaqueFunction(
         function=_resolve_algorithm_params,
         args=[os.path.join(bringup_dir, 'params', 'algorithms')],
@@ -468,6 +481,7 @@ def generate_launch_description():
         function=_resolve_reverse_params,
         args=[os.path.join(bringup_dir, 'params', 'reverse_driving'), os.path.join(bringup_dir, 'behavior_trees')],
     ))
+    ld.add_action(OpaqueFunction(function=resolve_drop_detection, args=[os.path.join(bringup_dir, 'params')]))
     # Add the actions to launch all of the navigation nodes
     ld.add_action(load_nodes)
     ld.add_action(load_composable_nodes)

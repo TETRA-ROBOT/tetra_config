@@ -110,7 +110,7 @@ local_costmap:
         enabled: True
         # 앞(scan=/scan_filtered_1)·뒤(scan2=/scan_filtered_2) SICK 둘 다. 예전 scan_b 는 정의가 없어 없는 토픽 /scan_b 를 구독했고
         # 뒤 라이다가 지역 costmap 에 빠져 BackUp·Spin·언도킹 충돌 검사가 뒤쪽 112도를 보지 못했다
-        observation_sources: scan scan2 virtual_obstacle_source
+        observation_sources: scan scan2 virtual_obstacle_source drop_cloud
         scan:
           topic: /scan_filtered_1 #/scan
           max_obstacle_height: 2.0
@@ -141,6 +141,18 @@ local_costmap:
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
+        # 턱·낭떠러지 표시 (tetra_util tetra_drop_detection drop_detector, 런치 인자 drop_detection:=true 일 때만 노드가 뜬다. 꺼져 있으면 토픽이 조용하다).
+        # 점은 바닥 + 5 cm(base_footprint z 약 0.05)라 min_obstacle_height 를 0 아래로 둔다. 표시만 한다: 라이다 광선(2D)이 매 갱신 그 칸을 지우고
+        # 같은 갱신에서 이 소스의 마지막 구름이 다시 표시한다. 감지기가 잊으면(빈 구름) 다음 라이다 광선이 지운다
+        drop_cloud:
+          topic: /drop_detection/obstacles
+          data_type: PointCloud2
+          min_obstacle_height: -0.5
+          max_obstacle_height: 2.0
+          clearing: False
+          marking: True
+          obstacle_max_range: 4.0
+          raytrace_max_range: 4.5
       stvl_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
         enabled: true
@@ -214,7 +226,7 @@ global_costmap:
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: virtual_obstacle_source scan
+        observation_sources: virtual_obstacle_source scan drop_cloud
         scan:
           topic: /scan_merge #/scan
           max_obstacle_height: 2.0
@@ -234,6 +246,16 @@ global_costmap:
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
+        # 지역 costmap 의 drop_cloud 와 같다. 전역에도 두어 계획기가 계단·낭떠러지를 돌아가는 길을 찾는다 (지역에만 있으면 RPP 가 앞에서 서기만 하고 같은 길을 다시 받는다)
+        drop_cloud:
+          topic: /drop_detection/obstacles
+          data_type: PointCloud2
+          min_obstacle_height: -0.5
+          max_obstacle_height: 2.0
+          clearing: False
+          marking: True
+          obstacle_max_range: 4.0
+          raytrace_max_range: 4.5
       # 설정은 지역 costmap stvl_layer 와 같다 (설명은 그쪽)
       stvl_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
@@ -452,13 +474,22 @@ collision_monitor:
         theta_max: 2.0
     # MH 브링업은 /scan·/scan_b 를 내지 않는다 (두 SICK 는 /scan_front·/scan_rear, 합친 결과는 /scan_merge).
     # 없는 토픽을 소스로 두면 "invalid source" 로 항상 정지 명령을 내 Nav2 가 한 발짝도 움직이지 못했다
-    observation_sources: ["scan_merge"]
+    observation_sources: ["scan_merge", "drop_cloud"]
     scan_merge:
       type: "scan"
       topic: "/scan_merge"
       min_height: 0.15
       max_height: 2.0
       enabled: True
+    # 턱·낭떠러지 (drop_detector, /drop_detection/obstacles, base_footprint 바닥 + 5 cm). 여기서는 늘 꺼 두고 drop_detection:=true 일 때만
+    # params/drop_detection/enabled.yaml 이 켠다: 켜진 소스가 source_timeout(1 s) 동안 조용하면 Jazzy 는 로봇을 세운다 (노드가 없거나 카메라가 죽으면).
+    # 표시 하나(10 cm 칸)를 점 4 개로 내므로 min_points 6 다각형에서 폭 20 cm 이상인 턱부터 선다
+    drop_cloud:
+      type: "pointcloud"
+      topic: "/drop_detection/obstacles"
+      min_height: -0.5
+      max_height: 1.0
+      enabled: False
 
 
 # 이 섹션이 없으면 docking_server 가 configure 에 실패해(dock 플러그인 없음) 웹 관제의 도킹·언도킹이 동작하지 않았다.
