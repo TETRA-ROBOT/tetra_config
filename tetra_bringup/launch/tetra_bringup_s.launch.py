@@ -15,9 +15,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
+    imu_standstill_gate_node,
     joint_state_publisher_node,
     joy_profile_parameter,
     joystick_node,
+    realsense_camera_actions,
+    realsense_pointcloud_launch_arguments,
     robot_pose_publisher_node,
     robot_state_publisher_node,
     rosbridge_nodes,
@@ -52,6 +55,8 @@ def generate_launch_description():
     
     # EKF Localization
     ekf_localization_node = ekf_node('ekf_s.yaml')
+    # 바퀴가 서 있으면 IMU 회전 속도를 0 으로 바꿔 EKF 방향이 흐르지 않게 한다 (ekf_s.yaml imu0: imu/data_gated, tetra_util/tetra_imu_gate)
+    imu_gate_node = imu_standstill_gate_node()
     
     # tetra_power_driver Board
     tetra_power_driver_node = Node(
@@ -98,10 +103,13 @@ def generate_launch_description():
     # create and return launch description object
     return LaunchDescription(
         [
+            # RealSense 점구름 (2026-12-09 부터 기본 켬, 관제 지도·턱 감지용). navigation_s.yaml STVL 은 realsense_nav_cloud:=true 일 때만 받는다
+            *realsense_pointcloud_launch_arguments(),
             # 드라이버 노드보다 먼저 와야 노드가 스캔한 포트를 받는다
             *serial_port_actions({'wheel': '/dev/ttyS0', 'power': '/dev/ttyS1', 'imu': '/dev/IMU'}),
             tetra_wheel_driver_node,
             ekf_localization_node,
+            imu_gate_node,
             tetra_power_driver_node, 
             iahrs_driver_node,
             joy_node,
@@ -134,11 +142,9 @@ def generate_launch_description():
 			[get_package_share_directory('cyglidar_d2_ros2'), '/launch/cyglidar.launch.py']),
 		),
 		
-		# realsense D455
-		IncludeLaunchDescription(
-		PythonLaunchDescriptionSource(
-			[get_package_share_directory('realsense2_camera'), '/launch/rs_launch.py']),
-		),
+		# realsense D455 + 점구름 /camera1/depth/color/points (H·MH 와 같은 값, bringup_common.realsense_camera_actions).
+		# 예전에는 rs_launch 기본값(깊이 640x480x30, 점구름 꺼짐)이었다
+		*realsense_camera_actions(),
 
 		# Livox MID-360 (3D LiDAR)
 		#IncludeLaunchDescription(

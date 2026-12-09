@@ -68,11 +68,11 @@
 
 | 모델 | 라이다 → 스캔 토픽 | IMU | 카메라 | 그 밖 |
 |---|---|---|---|---|
-| M | 앞 SICK TiM5xx → `/scan`, 뒤 Cyglidar D2(`use_cyglidar`) 또는 초음파(`use_ultrasonic`) | iAHRS → `imu_standstill_gate` → `imu/data_gated` | 후면 usb_cam + AprilTag(모서리 왜곡 보정), RealSense(`use_realsense`, 기본 꺼짐) | rosbridge 메시지 10 MB |
+| M | 앞 SICK TiM5xx → `/scan`, 뒤 Cyglidar D2(`use_cyglidar`) 또는 초음파(`use_ultrasonic`) | iAHRS → `imu_standstill_gate` → `imu/data_gated` | 후면 usb_cam + AprilTag(모서리 왜곡 보정), RealSense(`use_realsense`, 기본 켬) + 점구름 `realsense_pointcloud` | rosbridge 메시지 10 MB |
 | H | 대각 SICK 2대 → 그림자 필터 → `/scan_filtered_1·2` → `dual_laser_merger` → `/scan_merge` | iAHRS | RealSense `camera1` (점구름 `realsense_pointcloud`) | 리프트 하중 센서(conveyor 옵션) |
 | EDU | Kanavi R270 `/points2` → `pointcloud_to_laserscan` → `/scan` | 없음 (바퀴만) | RealSense 컬러(AprilTag, 점구름 끔) | 라이다 V 홈 도킹 검출 `vdock_detector` |
 | MH | H 와 같은 대각 SICK 2대 → `/scan_merge` (odom 움직임 보정) | iAHRS | RealSense, Autonics RGB-D(팔 끝 또는 팬틸트) | Herkulex 팬틸트, 리프트, RB10 팔(`use_rb10`), 열화상(`use_thermal_camera`) |
-| S | 앞 SICK + 그림자 필터, 뒤 Cyglidar D2 | iAHRS | 후면 usb_cam + AprilTag, RealSense | - |
+| S | 앞 SICK + 그림자 필터, 뒤 Cyglidar D2 | iAHRS | 후면 usb_cam + AprilTag, RealSense (점구름 `realsense_pointcloud`) | - |
 | SM | Kanavi R270 → `/scan` → `line_extraction_node` | iAHRS | RealSense 컬러(AprilTag 도킹) | 조이스틱 노드 꺼짐 |
 
 모든 모델 공통 (`bringup_common.py`): `robot_state_publisher`, `joint_state_publisher`, `ekf_filter_node`, `robot_pose_publisher`(`/footprint`), `rosbridge_websocket`(9090) + `rosapi`, `web_video_server`(8080).
@@ -102,7 +102,10 @@ EKF 주기: M·EDU·S·SM 50 Hz, H·MH 60 Hz (`params/ekf_<모델>.yaml`).
 | `use_ultrasonic` | `true` | 구형 M: 뒤 초음파 켜기·발행, URDF 초음파 프레임(`m_rear_sonar`) |
 | `use_cyglidar` | `false` | 신형 M: 뒤 Cyglidar D2 |
 | `emg_releases_servo` | `use_ultrasonic` 값 | 비상정지 버튼으로 서보 풀기 (뒤 서보 버튼이 없는 구형 M) |
-| `use_realsense` | `false` | RealSense (장착된 경우만) |
+| `use_realsense` | `true` | 전방 RealSense (2026-12-09 부터 기본 켬. 카메라를 뺀 M 은 false) |
+| `realsense_pointcloud` | `true` | RealSense 점구름 `/camera1/depth/color/points` (H·MH 와 같은 값). 관제 지도·턱 감지용 |
+| `realsense_pointcloud_color` | `true` | 점구름 rgb |
+| `realsense_nav_cloud` | `false` | Nav2 STVL 장애물 구름 `/camera1/depth/color/points_nav` (M·S 실기 확인 뒤 켬, S 에도 같은 인자) |
 | `use_conveyor` | `false` | 컨베이어 리프트를 단 M: 옵션 보드 상태(`/conveyor_sensor`, `/conveyor_movement`) 발행. 리프트·컨베이어 서비스는 이 값과 상관없이 열려 있음 |
 
 ```bash

@@ -174,7 +174,11 @@ local_costmap:
         observation_sources: pointcloud
         pointcloud:
           data_type: "PointCloud2"
-          topic: /camera1/depth/color/points
+          # 브링업 realsense_nav_cloud:=true 일 때만 나오는 구름 (bringup_common.realsense_nav_cloud_node, 0.4 m 안쪽 깊이를 뺌).
+          # 2026-12-09 부터 M 브링업이 RealSense 점구름(/camera1/depth/color/points)을 기본으로 내지만 관제 지도·턱 감지용이다:
+          # 카메라가 바닥 0.10 m 에서 수평이라 바닥을 4~7° 로 스치고, 아래 값(높이 0.03 m, voxel_min_points 0)은 RealSense 로 실기 시험한 적이 없다.
+          # 이 토픽이 조용하면 STVL 은 예전(카메라 꺼짐)과 같다. 실기에서 바닥 오검출을 본 뒤 켠다
+          topic: /camera1/depth/color/points_nav
           marking: true
           clearing: true
           obstacle_range: 2.5

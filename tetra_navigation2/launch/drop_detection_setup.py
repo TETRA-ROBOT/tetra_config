@@ -8,7 +8,11 @@ collision_monitor 소스는 늘 켜 둘 수 없다: 켜진 소스가 source_time
 
 표에 넣을 조건: 앞을 보는 깊이 점구름이 브링업에서 늘 나오고, 바닥을 로봇 앞 약 0.8 m 부터 보는 모델 (tetra_drop_detection README 의 모델 표).
   H·MH: 브링업 realsense_pointcloud 기본 true (D455, 바닥에서 약 0.2 m, 수평).
-  M(RealSense 기본 꺼짐, 바닥에서 0.10 m)·S(점구름 꺼짐, 켜면 STVL 이 같이 바뀜)·EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널) 은 넣지 않았다.
+  S (2026-12-09): 브링업 realsense_pointcloud 기본 true (바닥에서 0.234 m, 수평, 가장 가까운 바닥 base 0.51 m). 광선 추적으로
+    15 cm 내림 턱 1.70 m·낭떠러지 1.35 m·15 cm 올림 턱 2.5 m 에서 처음 찍혀 정지 다각형 앞 끝(0.87 m)보다 멀다 (tetra_drop_detection README).
+  M 은 넣지 않았다: RealSense·점구름은 2026-12-09 부터 기본으로 켜지만 카메라가 바닥에서 0.10 m 라 1~1.5 m 바닥을 4~7° 로 스친다
+    (실제 D455 는 이 각도에서 깊이 구멍이 많아 낭떠러지로 오검출될 수 있고, 광선 추적 잡음 시험에서 한 프레임 15 cm 올림 턱을 놓친다).
+  EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널) 도 넣지 않았다.
 """
 import os
 from typing import Dict, List
@@ -20,6 +24,7 @@ from launch_ros.actions import Node
 DROP_DETECTION_MODELS: Dict[str, Dict[str, str]] = {
     'h': {'cloud': '/camera1/depth/color/points', 'camera_info': '/camera1/depth/camera_info'},
     'mh': {'cloud': '/camera1/depth/color/points', 'camera_info': '/camera1/depth/camera_info'},
+    's': {'cloud': '/camera1/depth/color/points', 'camera_info': '/camera1/depth/camera_info'},
 }
 OBSTACLE_TOPIC = '/drop_detection/obstacles'
 

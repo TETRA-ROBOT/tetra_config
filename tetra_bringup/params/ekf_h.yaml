@@ -22,7 +22,10 @@ ekf_filter_node:
         odom0_differential: true
 
 
-        imu0: imu/data
+        # 바퀴가 서 있는 동안 회전 속도를 0 으로 바꾼 IMU (imu_standstill_gate). 바퀴는 x·y 변화량만 주므로
+        # 그대로 받으면 자이로 영점 오차(실기 H 2026-12-09 약 -16°/h)가 정지 중에도 방향으로 쌓였다.
+        # 밀어 돌림·들어 옮김처럼 큰 회전은 게이트가 그대로 넘긴다 (tetra_util/tetra_imu_gate/gate.py)
+        imu0: imu/data_gated
         imu0_config: [false, false, false,
                       false, false, false,
                       false, false, false,

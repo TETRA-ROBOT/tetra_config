@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
+    imu_standstill_gate_node,
     joint_state_publisher_node,
     joy_profile_parameter,
     joystick_node,
@@ -52,6 +53,8 @@ def generate_launch_description():
     
     # EKF Localization
     ekf_localization_node = ekf_node('ekf_sm.yaml')
+    # 바퀴가 서 있으면 IMU 회전 속도를 0 으로 바꿔 EKF 방향이 흐르지 않게 한다 (ekf_sm.yaml imu0: imu/data_gated, tetra_util/tetra_imu_gate)
+    imu_gate_node = imu_standstill_gate_node()
     
     # tetra_power_driver Board
     tetra_power_driver_node = Node(
@@ -164,6 +167,7 @@ def generate_launch_description():
             *serial_port_actions({'wheel': '/dev/ttyS0', 'power': '/dev/ttyS1', 'imu': '/dev/IMU'}),
             tetra_wheel_driver_node,
             ekf_localization_node,
+            imu_gate_node,
             tetra_power_driver_node, 
             iahrs_driver_node,
             #joy_node,

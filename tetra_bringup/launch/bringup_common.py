@@ -158,9 +158,10 @@ def ekf_node(params_file_name: str) -> Node:
 
 
 def imu_standstill_gate_node() -> Node:
-    """imu/data → imu/data_gated. 바퀴가 서 있는 동안 IMU 를 막아 자이로 영점 오차로 EKF 방향이 흐르지 않게 한다.
+    """imu/data → imu/data_gated. 바퀴가 서 있는 동안 IMU 회전 속도를 0 으로 바꿔 자이로 영점 오차로 EKF 방향이 흐르지 않게 한다.
 
-    EKF 파라미터의 imu0 를 imu/data_gated 로 바꾼 모델에서만 넣는다 (tetra_util/tetra_imu_gate).
+    밀어 돌림·들어 옮김·바퀴 헛돎처럼 큰 회전(2°/s 또는 10 초에 2° 넘음)은 그대로 넘긴다 (tetra_util/tetra_imu_gate/gate.py).
+    EKF 파라미터의 imu0 를 imu/data_gated 로 바꾼 모델(M·H·MH·S·SM)에서 넣는다. EDU 는 EKF 가 IMU 를 쓰지 않는다.
     """
     return Node(
         package='tetra_imu_gate',
@@ -328,6 +329,45 @@ def realsense_nav_cloud_node(condition: Optional[object] = None) -> Node:
         remappings=[('input', '/camera1/depth/color/points'), ('output', REALSENSE_NAV_CLOUD_TOPIC)],
         condition=condition,
     )
+
+
+def realsense_pointcloud_launch_arguments() -> List[DeclareLaunchArgument]:
+    """M·S 브링업의 RealSense 점구름 인자 (H·MH 와 같은 이름·기본값, realsense_nav_cloud 만 M·S 용).
+
+    realsense_nav_cloud 기본 false: navigation_{m,s}.yaml 의 STVL 은 /camera1/depth/color/points_nav 를 보는데,
+    점구름을 켠 2026-12-09 에 그 구름은 내지 않았다. M·S STVL 값(높이 0.03·0.1 m, voxel_min_points 0, 지우는 절두체 0.03·0.1 m 부터)은
+    RealSense 로 실기 시험한 적이 없고, MH 는 같은 구름이 도킹 충돌 검사를 멈춘 일이 있다 (realsense_nav_cloud_node 설명).
+    그래서 관제 지도·턱 감지용으로만 켜고 Nav2 장애물은 실기에서 확인한 뒤 이 인자로 켠다.
+    """
+    return [
+        DeclareLaunchArgument('realsense_pointcloud', default_value='true',
+                              description='RealSense 점구름 /camera1/depth/color/points (160x120, 15 Hz, 4 m 까지)'),
+        DeclareLaunchArgument('realsense_pointcloud_color', default_value='true',
+                              description='점구름에 컬러 rgb 필드 (관제 지도 실제 색 보기). false 면 xyz 만'),
+        DeclareLaunchArgument('realsense_nav_cloud', default_value='false',
+                              description='Nav2 STVL 장애물용 구름 /camera1/depth/color/points_nav 도 낸다 (M·S 실기 확인 뒤)'),
+    ]
+
+
+def realsense_camera_actions(use_realsense: SomeSubstitutionsType = 'true') -> List[Action]:
+    """앞 RealSense(camera1) + 점구름(realsense_pointcloud_arguments) + 켤 때만 Nav2 장애물 구름 (M·S).
+
+    realsense_pointcloud_launch_arguments() 의 인자를 읽는다. use_realsense: 카메라 자체를 띄울지 (M 의 use_realsense 인자).
+    """
+    from launch.conditions import IfCondition  # 이 함수만 쓴다
+
+    camera = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            PathJoinSubstitution([FindPackageShare('realsense2_camera'), 'launch', 'rs_launch.py'])),
+        launch_arguments=realsense_pointcloud_arguments(
+            LaunchConfiguration('realsense_pointcloud'), LaunchConfiguration('realsense_pointcloud_color')).items(),
+        condition=IfCondition(use_realsense),
+    )
+    nav_cloud_on = IfCondition(PythonExpression([
+        "'", use_realsense, "'.lower() == 'true' and '",
+        LaunchConfiguration('realsense_pointcloud'), "'.lower() == 'true' and '",
+        LaunchConfiguration('realsense_nav_cloud'), "'.lower() == 'true'"]))
+    return [camera, realsense_nav_cloud_node(condition=nav_cloud_on)]
 
 
 def _package_installed(package: str) -> bool:

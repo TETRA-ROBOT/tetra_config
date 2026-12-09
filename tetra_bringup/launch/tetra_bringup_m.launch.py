@@ -22,6 +22,8 @@ from bringup_common import (  # noqa: E402
     joint_state_publisher_node,
     joy_profile_parameter,
     joystick_node,
+    realsense_camera_actions,
+    realsense_pointcloud_launch_arguments,
     robot_pose_publisher_node,
     robot_state_publisher_node,
     rosbridge_nodes,
@@ -121,8 +123,11 @@ def generate_launch_description():
             # 기본값은 구형 M(초음파 사용)일 때만 켠다. 신형 M 은 뒤쪽 서보 버튼이 있어 끈다
             DeclareLaunchArgument('emg_releases_servo', default_value=LaunchConfiguration('use_ultrasonic'),
                                   description='비상정지 버튼을 누르면 서보를 풀기 (구형 M)'),
-            DeclareLaunchArgument('use_realsense', default_value='false',
-                                  description='Realsense 카메라 실행 (M 기본값: 비활성)'),
+            # 모든 M 에 앞 RealSense 가 달려 있어 2026-12-09 부터 기본으로 켠다 (점구름은 관제 지도·턱 감지용, Nav2 는 realsense_nav_cloud).
+            # 카메라를 뺀 M 은 use_realsense:=false (켜 두면 드라이버가 장치를 찾는 로그만 남긴다)
+            DeclareLaunchArgument('use_realsense', default_value='true',
+                                  description='전방 RealSense 카메라 실행'),
+            *realsense_pointcloud_launch_arguments(),
             DeclareLaunchArgument('use_conveyor', default_value='false',
                                   description='컨베이어 리프트 옵션 보드 상태 발행 (/conveyor_sensor, /conveyor_movement)'),
             *serial_port_actions({'wheel': '/dev/ttyS0', 'power': '/dev/ttyS1', 'imu': '/dev/IMU'}),
@@ -157,12 +162,8 @@ def generate_launch_description():
 			condition=IfCondition(LaunchConfiguration('use_cyglidar')),
 		),
 
-		# realsense D455 
-		IncludeLaunchDescription(
-		PythonLaunchDescriptionSource(PathJoinSubstitution([
-			FindPackageShare('realsense2_camera'), 'launch', 'rs_launch.py'])), # rs_multi_camera_launch.py
-			condition=IfCondition(LaunchConfiguration('use_realsense')),
-		),
+		# realsense D455 + 점구름 /camera1/depth/color/points (H·MH 와 같은 값, bringup_common.realsense_camera_actions)
+		*realsense_camera_actions(LaunchConfiguration('use_realsense')),
 
         ]
     )

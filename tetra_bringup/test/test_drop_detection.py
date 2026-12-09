@@ -33,11 +33,12 @@ def _obstacle_layer(params, costmap):
     return params[costmap][costmap]['ros__parameters']['obstacle_layer']
 
 
-def test_supported_models_are_h_and_mh():
-    assert set(_setup_module().DROP_DETECTION_MODELS) == {'h', 'mh'}
+def test_supported_models_are_h_mh_and_s():
+    # M 은 카메라가 바닥에서 0.10 m 라 바닥을 4~7° 로 스쳐 넣지 않았다 (drop_detection_setup.py 설명)
+    assert set(_setup_module().DROP_DETECTION_MODELS) == {'h', 'mh', 's'}
 
 
-@pytest.mark.parametrize('model', ['h', 'mh'])
+@pytest.mark.parametrize('model', ['h', 'mh', 's'])
 @pytest.mark.parametrize('costmap', ['local_costmap', 'global_costmap'])
 def test_costmaps_mark_but_never_clear_with_the_drop_cloud(model, costmap):
     topic = _setup_module().OBSTACLE_TOPIC
@@ -49,7 +50,7 @@ def test_costmaps_mark_but_never_clear_with_the_drop_cloud(model, costmap):
     assert float(source['min_obstacle_height']) < MARK_Z < float(source['max_obstacle_height'])
 
 
-@pytest.mark.parametrize('model', ['h', 'mh'])
+@pytest.mark.parametrize('model', ['h', 'mh', 's'])
 def test_collision_monitor_source_is_off_unless_the_overlay_turns_it_on(model):
     """켜진 소스가 조용하면 collision_monitor 가 로봇을 세우므로 모델 YAML 에서는 꺼 둔다"""
     monitor = _model_yaml(model)['collision_monitor']['ros__parameters']
@@ -69,7 +70,7 @@ def test_overlay_only_enables_the_collision_monitor_source():
     assert overlay == {'collision_monitor': {'ros__parameters': {'drop_cloud': {'enabled': True}}}}
 
 
-@pytest.mark.parametrize('model', ['m', 's', 'sm', 'edu'])
+@pytest.mark.parametrize('model', ['m', 'sm', 'edu'])
 def test_unsupported_models_have_no_drop_source(model):
     monitor = _model_yaml(model)['collision_monitor']['ros__parameters']
     assert 'drop_cloud' not in monitor['observation_sources']
@@ -92,14 +93,14 @@ def _resolve(model, requested, installed=True, monkeypatch=None):
     return os.path.basename(context.launch_configurations['drop_params_file']), nodes
 
 
-@pytest.mark.parametrize('model', ['h', 'mh'])
+@pytest.mark.parametrize('model', ['h', 'mh', 's'])
 def test_launch_enables_detector_for_supported_models(model, monkeypatch):
     chosen, nodes = _resolve(model, 'true', monkeypatch=monkeypatch)
     assert chosen == 'enabled.yaml' and len(nodes) == 1
     assert _resolve(model, 'false', monkeypatch=monkeypatch) == ('none.yaml', [])
 
 
-@pytest.mark.parametrize('model', ['m', 's', 'sm', 'edu'])
+@pytest.mark.parametrize('model', ['m', 'sm', 'edu'])
 def test_launch_refuses_models_without_a_floor_seeing_cloud(model, monkeypatch):
     assert _resolve(model, 'true', monkeypatch=monkeypatch) == ('none.yaml', [])
 

@@ -50,9 +50,12 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
    (주입이 위치를 튀게 했다). 위치를 잃으면 `launch/auto_relocalization_launch.py`(모델별 `tetra_navigation_*.launch.py` 가 include)의
    `auto_relocalizer`(tetra_util/tetra_relocalization)가 스캔을 지도에 맞춰 바로잡는다. 그 `scan_topic` 은 AMCL 과 같게 준다 (H·MH `scan_merge`).
    AMCL YAML 에 `use_sim_time` 을 쓰지 않는다: params 파일 값이 런치의 `-p use_sim_time` 보다 우선해서 실로봇 AMCL 이 sim time 으로 뜬다.
-7. **정지 중 EKF 방향 흐름 (M)**: `ekf_m.yaml` 의 imu0 는 `imu/data_gated` 다. 브링업이 띄우는 `imu_standstill_gate`(tetra_util/tetra_imu_gate, `bringup_common.imu_standstill_gate_node`)가
-   바퀴가 서 있으면 IMU 를 막는다. 바퀴 정지 분산(1e-9)만으로는 process noise 때문에 자이로 영점 오차가 섞여 정지 중 -6°/h 흘렀다 (2026-11-20).
-   다른 모델 EKF 도 IMU 회전 속도를 쓰지만 아직 막지 않는다. 넣을 때는 런치에 노드를 추가하고 imu0 를 바꾼다.
+7. **정지 중 EKF 방향 흐름 (M·H·MH·S·SM)**: `ekf_{m,h,mh,s,sm}.yaml` 의 imu0 는 `imu/data_gated` 다. 브링업이 띄우는 `imu_standstill_gate`(tetra_util/tetra_imu_gate, `bringup_common.imu_standstill_gate_node`)가
+   바퀴가 서 있으면 IMU 회전 속도를 **0 으로 바꿔** 보낸다(막지 않는다: H·MH·S·SM 은 회전을 IMU 에서만 받아, 막으면 EKF 가 마지막 회전 속도 추정을 이어 적분한다).
+   바퀴는 서 있는데 몸체가 크게 돌면(짧은 창 평균 2°/s 또는 10 초에 2° 넘음: 밀어 돌림·들어 옮김·바퀴 헛돎) IMU 를 그대로 넘기고 감지 전 회전도 0.5 초 동안 더해 따라잡는다.
+   실측: M 2026-11-20 정지 중 -6°/h, H 2026-12-09 충전기 위 남은 자이로 약 -16°/h(IMU 캘리브레이션·정지 중 자동 영점 뒤에도, 잡음 0.3°/s 라 영점을 더 정확히 못 잡음).
+   시험 `tetra_util/tetra_imu_gate/test`(1 시간 정지 0.3° 미만, 90° 밀어 돌림 1° 안, 2 시간 잡음에 잘못 넘김 0), 연결 `tetra_bringup/test/test_imu_gate_wiring.py`.
+   EDU 는 EKF 가 IMU 를 쓰지 않는다(바퀴 방향만).
 8. **주행 BT 와 복구 동작**: Jazzy bt_navigator 는 `navigate_to_pose.bt_xml_filename` 을 읽지 않는다. BT 는 반드시 `default_nav_to_pose_bt_xml`·`default_nav_through_poses_bt_xml` 로 준다
    (예전 `~/ros2_ws/...` 경로는 무시돼 Nav2 기본 BT 의 Spin 1.57 rad·BackUp 0.3 m 복구가 돌았고, H 가 후진하다 뒤쪽 안테나가 부서졌다).
    EDU 를 뺀 모든 모델은 `behavior_trees/navigate_*_w_replanning_and_recovery.xml`(기본 BT 에서 Spin·BackUp 제거: costmap 초기화·대기만)을 쓴다. EDU 는 `_edu.xml`(BackUp 만 제거).
@@ -105,14 +108,21 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     **플러그인은 `ros-jazzy-moveit-ros-perception` 에 있다** (`moveit_ros_occupancy_map_monitor` 만으로는 없음). 없으면 런치가 경고만 남기고 sensors_3d 를 빼고 띄운다.
     CPU 가 모자라면 `use_arm_perception:=false` 또는 yaml 의 `max_update_rate`·`point_subsample` 을 조정한다.
 13. **깊이 카메라 점구름** (2026-11-25):
-   - **RealSense** (`/camera1/depth/color/points`, 프레임 `camera1_depth_optical_frame`): MH·H 브링업 인자 `realsense_pointcloud`(기본 true). rs_launch 인자는 `bringup_common.realsense_pointcloud_arguments`,
+   - **RealSense** (`/camera1/depth/color/points`, 프레임 `camera1_depth_optical_frame`): MH·H·M·S 브링업 인자 `realsense_pointcloud`(기본 true). rs_launch 인자는 `bringup_common.realsense_pointcloud_arguments`,
      rs_launch 가 받지 않는 decimation 배율은 `params/realsense_pointcloud.yaml`(config_file). 깊이 640x480@15 → decimation 4 = 160x120(최대 19,200 점), 4 m 넘는 깊이 버림.
      **색 (2026-12-07)**: 브링업 인자 `realsense_pointcloud_color`(H·MH 기본 true)면 `pointcloud.stream_filter 2`(컬러 텍스처) + `allow_no_texture_points true` 로
      점마다 `rgb`(FLOAT32 자리에 B·G·R) 필드가 붙는다 (관제 지도 '실제 색' 보기, 옵션 `pointcloud_color_mode`). 컬러 시야 밖 깊이 점도 남겨(색 0) xyz 를 읽는 STVL·RTAB-Map·MoveIt 이 받는 점은 예전과 같다.
      점 하나 12 → 16 바이트(최대 3.5 → 4.6 MB/s, 구독자가 있을 때만). 컬러 스트림은 AprilTag 가 이미 켜 두어 더 켜는 스트림은 없다. 실기에서 CPU·주기를 아직 재지 않았다: 문제면 `realsense_pointcloud_color:=false`(예전 xyz 만).
      시험 `python3 -m pytest tetra_bringup/test/test_realsense_pointcloud.py`.
      decimation 은 발행되는 깊이 영상도 160x120 으로 줄인다. 컬러(AprilTag 도킹)는 그대로. 메시지는 구독자가 있을 때만 만든다.
-     S 는 켜지 않았다: `navigation_s.yaml` STVL 이 이미 realsense_cloud 를 구독해 켜는 순간 S 주행이 바뀐다 (실기 확인 뒤 켠다). EDU 는 일부러 끔, SM 은 깊이 자체가 꺼짐, M 은 RealSense 기본 꺼짐, 3D 브링업은 MID360 을 쓴다.
+     **M·S (2026-12-09)**: `bringup_common.realsense_pointcloud_launch_arguments()`·`realsense_camera_actions()` 로 H·MH 와 같은 점구름(같은 토픽·값·색)을 기본으로 낸다. M 은 `use_realsense` 기본도 true 가 됐다(카메라를 뺀 M 은 false).
+     **M·S Nav2 장애물에는 넣지 않았다**: `navigation_{m,s}.yaml` STVL 이 원래 토픽을 구독하고 있어서 그대로면 켜는 순간 주행이 바뀐다. STVL 소스를 `/camera1/depth/color/points_nav` 로 바꾸고
+     그 구름(0.4 m 안쪽을 뺀 PassThrough)은 브링업 인자 `realsense_nav_cloud`(M·S 전용, 기본 false)일 때만 낸다 → 기본은 예전과 같이 STVL 입력이 없다.
+     이유: M·S STVL 값(M 높이 0.03 m·지우는 절두체 0.03 m 부터, S 0.1 m, 둘 다 voxel_min_points 0)은 RealSense 로 시험한 적이 없고, M 카메라는 바닥 0.10 m 에서 1~1.5 m 바닥을 4~7° 로 스치며,
+     원래 토픽은 MH 에서 도킹 충돌 검사를 멈췄다(아래). 켜려면 실기에서 바닥 오검출·도킹을 보고 MH 값(높이 0.1, voxel_min_points 2, min_z 0.4)으로 맞춘 뒤 `realsense_nav_cloud:=true`.
+     S 3D 브링업(3d_s)도 RealSense 가 나오므로 관제 3D 매핑이 리복스 대신 RealSense 를 고른다 (`mapping-3d.ts pickCloudSensor`). 리복스로 매핑하려면 `realsense_pointcloud:=false`.
+     M·S 는 컬러 스트림을 AprilTag 가 쓰지 않지만 rs_launch 기본값으로 이미 켜져 있어 더 켜는 스트림은 없다. M 은 카메라 자체가 새로 켜져 USB 3·CPU 부하(깊이 640x480@15 + 컬러)가 늘어난다 — 실기에서 본다.
+     EDU 는 일부러 끔, SM 은 깊이 자체가 꺼짐, 3D 브링업은 MID360 을 쓴다.
    - **MH Nav2** (`navigation_mh.yaml`): 지역·전역 costmap 에 `stvl_layer`(SpatioTemporalVoxelLayer, 관측 realsense_cloud).
      obstacle_layer(2D)에 넣지 않은 이유: 라이다 광선이 같은 칸을 지워 라이다 평면 밖 장애물(낮은 물건, 책상 상판)이 깜박인다.
      높이 0.1~2.0 m(odom 기준, 그 아래는 바닥), 표시 3 m, 지우는 절두체 0.4~3 m(D455 87°x58°), 복셀 5 cm·점 2 개 이상, decay 3 s(시야 안에서는 가속 5 로 약 1 s).
@@ -208,11 +218,11 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     블루투스 짝짓기는 관제 관리자 설정 → 연결 → 게임 컨트롤러. 브링업이 systemd 사용자 서비스로 떠 로그인 세션 밖이면 `/dev/input/event*` 를 못 읽는다 → `scripts/setup_game_controller_permission.sh`(input 그룹).
     시험 `python3 -m pytest tetra_bringup/test/test_joystick_launch.py`. 도메인 77 에서 `joy_profile:=dualsense` 로 game_controller_node 가 뜨는 것까지 확인했다 (컨트롤러 없이).
 21. **턱·낭떠러지 감지** (런치 인자 `drop_detection`, 기본 false = 환경변수 `TETRA_DROP_DETECTION`, 2026-12-09, tetra_util `tetra_drop_detection` README):
-    `navigation_launch.py` 가 `launch/drop_detection_setup.py` 의 `resolve_drop_detection` 을 부른다. 허용 모델(`DROP_DETECTION_MODELS`) = **h·mh** (앞 RealSense 점구름이 브링업 기본으로 나오고 바닥을 base 약 0.7 m 부터 본다).
+    `navigation_launch.py` 가 `launch/drop_detection_setup.py` 의 `resolve_drop_detection` 을 부른다. 허용 모델(`DROP_DETECTION_MODELS`) = **h·mh·s** (앞 RealSense 점구름이 브링업 기본으로 나오고 바닥을 base 약 0.5~0.7 m 부터 본다. S 는 2026-12-09 광선 추적으로 더함).
     켜면 `drop_detector`(`/camera1/depth/color/points` → `/drop_detection/obstacles`, base_footprint 바닥 + 5 cm)를 띄우고 `params/drop_detection/enabled.yaml` 로 collision_monitor `drop_cloud.enabled` 만 켠다.
-    `navigation_{h,mh}.yaml` 의 local·global `obstacle_layer` 에는 `drop_cloud`(표시만, `min_obstacle_height -0.5`)가 늘 있다: 노드가 없으면 토픽이 조용할 뿐이다. 매 갱신 라이다 광선이 그 칸을 지우고 이 소스의 마지막 구름이 다시 찍는다.
+    `navigation_{h,mh,s}.yaml` 의 local·global `obstacle_layer` 에는 `drop_cloud`(표시만, `min_obstacle_height -0.5`)가 늘 있다: 노드가 없으면 토픽이 조용할 뿐이다. 매 갱신 라이다 광선이 그 칸을 지우고 이 소스의 마지막 구름이 다시 찍는다.
     collision_monitor 소스를 YAML 에서 켜 두지 않는 이유: Jazzy 는 켜진 소스가 source_timeout 동안 조용하면 로봇을 세운다 (도메인 77 단독 collision_monitor 로 확인: 꺼짐·노드 없음 → 통과, 켜짐·노드 없음 → invalid source STOP,
     켜짐·평지 → 통과, 0.9 m 앞 낭떠러지·15 cm 턱 → STOP). 그래서 켜면 RealSense 가 Nav2 정지 조건이 된다 (점구름이 끊기면 섬).
-    M(RealSense 기본 꺼짐, 0.10 m 로 낮음)·S(점구름 꺼짐, 켜면 STVL 도 바뀜)·EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널)은 거부한다. 빌드 전(패키지·enabled.yaml 없음)이면 꺼진 채 뜬다.
+    M(점구름은 기본으로 나오지만 카메라가 0.10 m 로 낮아 바닥을 4~7° 로 스침)·EDU(점구름 꺼짐)·SM(깊이 꺼짐, R270 은 1 채널)은 거부한다. 빌드 전(패키지·enabled.yaml 없음)이면 꺼진 채 뜬다.
     기본 꺼짐: 실제 턱으로 시험하지 않았고, 실기 H 는 충전기 앞이라 바닥 오검출을 확인하지 못했다. 충전기 앞면은 올라가는 턱으로 찍힌다(녹화 재생 base x 0.78 m) → 켠 채 도킹을 실기로 본다.
     시험 `python3 -m pytest tetra_bringup/test/test_drop_detection.py`.
