@@ -151,6 +151,7 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
 16. **3D 매핑 엔진** (2026-12-01, 관제 관리자 설정 → 서비스 `slam_engine_3d`, TetraSingleManagement AGENTS "3D 매핑 엔진"):
     - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다 (`SENSOR_PROFILES`).
       RealSense 는 4 m 에서 끊겨(브링업 clip_distance) 격자 4 m, 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다). 관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+      RTAB-Map 0.22 에서 웹 관제는 PointCloud2 를 `subscribe_scan_cloud` 로 받으므로 격자 생성은 `Grid/Sensor: '0'` (laserScanRaw 경로)을 쓴다. `Grid/Sensor: '1'` 은 RGB-D depth/image 경로라 이미지 구독이 없는 현재 구성에서는 비어 있다. 예전 `Grid/FromScan` 은 이 버전에서 유효한 파라미터가 아니며, 기존 DB 노드의 누락된 격자 셀은 설정 변경만으로 복구되지 않는다.
       예전에는 `launch_setup` 이 `db_name` 을 정의하지 않아 런치가 늘 NameError 로 끝났다 (2026-08-28 543b0b5 부터).
       **토픽·서비스 이름**: 이름공간 없이 띄워 토픽은 `/map`·`/info`·`/localization_pose`·`/mapGraph`(루트), 서비스는 `/rtabmap/get_map`·`/rtabmap/publish_map`·`/rtabmap/set_mode_*`(노드 이름 아래)다 (합성 데이터로 확인 2026-12-07).
       **`/map` 은 그래프에 노드가 더해질 때만 나온다** (transient_local). 로봇이 서 있으면 몇 분이고 오지 않는다 (합성 데이터: 움직일 때 약 0.6 Hz, 멈춘 뒤 25 초 동안 0 번, `/info` 는 3.3 Hz).

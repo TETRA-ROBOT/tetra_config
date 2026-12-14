@@ -138,7 +138,7 @@ def launch_setup(context, *args, **kwargs):
             'Mem/InitWMWithAllNodes': initwmwithallnodes,
             'Mem/BinDataKept': 'false', # add... default: false
             'Mem/ReduceGraph': 'true', # add... default: false
-            'Grid/FromScan': 'true',
+            'Grid/Sensor': '0',
             'Grid/RayTracing': 'true',
             'Grid/3D': 'true',
             'Grid/RangeMax': profile['Grid/RangeMax'],

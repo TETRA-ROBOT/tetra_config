@@ -10,7 +10,7 @@ rtabmap:
     Grid/3D: true
     Grid/RangeMax: 20.0
     Grid/RangeMin: 0.5
-    Grid/FromScan: true
+    Grid/Sensor: "0"
     Reg/Strategy: 0   # ICP only
     Optimizer/Strategy: 2
     RGBD/ProximityPathMaxNeighbors: 0
