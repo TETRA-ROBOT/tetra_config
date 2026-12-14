@@ -646,7 +646,7 @@ docking_server:
       marker_family: "tag36h11:"
       camera_frame: "camera"
       # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (tag | aruco | ar_track_alvar | lidar_line). 라이다 직선은 뒤로 도킹하므로 뒤 Cyglidar.
-      # ㄷ 자 포트(lidar)는 쓰지 않는다: 포트 검출·진입 여유 계산이 앞으로 들어가는 로봇 기준이다 (tetra_docking lift_pocket.cpp)
+      # ㄷ 자 포트(lidar)는 이 서버(후진)가 아니라 아래 lift_docking_server 가 앞으로 들어간다 (관제가 방식이 lidar 인 작업대만 그쪽으로 보냄)
       line_scan_topic: "/scan2"
       # 보드 CN 코드(conveyor_auto_move_cmd): 1 올림, 0 내림. H 리프트는 2 가 최대 높이
       lift_action_mode: 1
@@ -669,7 +669,7 @@ docking_server:
       marker_family: "tag36h11:"
       camera_frame: "camera"
       # 작업대 위치마다 관제가 방식을 바꿀 수 있다 (tag | aruco | ar_track_alvar | lidar_line). 라이다 직선은 뒤로 도킹하므로 뒤 Cyglidar.
-      # ㄷ 자 포트(lidar)는 쓰지 않는다: 포트 검출·진입 여유 계산이 앞으로 들어가는 로봇 기준이다 (tetra_docking lift_pocket.cpp)
+      # ㄷ 자 포트(lidar)는 이 서버(후진)가 아니라 아래 lift_docking_server 가 앞으로 들어간다 (관제가 방식이 lidar 인 작업대만 그쪽으로 보냄)
       line_scan_topic: "/scan2"
       lift_action_mode: 0
       filter_coef: 0.1
@@ -710,3 +710,123 @@ docking_server:
       # 바로 옆에 남긴 옛 표시 하나로 출발하자마자 905 로 멈췄다 (2026-11-19 실기). staging 부터 도크까지(0.95 m)를 빼고,
       # 이 구간은 0.1 m/s 이하 후진 + 뒤 범퍼 정지(bumper_mask 8)로 막는다. 도킹 cmd_vel 은 collision_monitor 를 거치지 않는다
       dock_collision_threshold: 1.0
+
+# 작업대 ㄷ 자 포트 전진 도킹 서버 (2026-12-14). 위 docking_server 는 충전기에 후진(dock_backwards)으로 붙는데,
+# Jazzy 는 dock_backwards 를 서버 전체 값으로 두고 실행 중에 바꾸지 못해 같은 서버로는 앞으로 들어갈 수 없다.
+# 그래서 전방 SICK 으로 포트 다리 사이에 앞으로 들어가는 작업대 도크만 이 서버로 따로 띄운다 (navigation_launch.py 가 이 블록이 있을 때만 띄움).
+# 액션은 lift_dock_robot / lift_undock_robot 로 바꿔 둔다. 관제는 작업대 위치의 검출 방식이 lidar(ㄷ 자)일 때만 이 서버로 보낸다
+# (TetraSingleManagement lib/robot/services/lift-dock-server.ts). 다른 방식(마커·직선)의 작업대는 위 서버로 후진 도킹한다.
+lift_docking_server:
+  ros__parameters:
+    controller_frequency: 50.0
+    initial_perception_timeout: 10.0
+    # 범퍼 접촉 도킹이면 도크 앞에서 0.02 m/s 로 줄어 1.2 m 를 오는 데 30 초를 넘길 수 있다
+    dock_approach_timeout: 60.0
+    wait_charge_timeout: 5.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
+    max_retries: 1
+    base_frame: "base_footprint"
+    fixed_frame: "odom"
+    dock_backwards: false
+    dock_prestaging_tolerance: 0.05
+    dock_plugins: ['tetra_lift_load_dock', 'tetra_lift_unload_dock']
+
+    # 2026-12-14 사무실 작업대 실측 (로봇을 밀어 넣은 자세에서 전방 SICK /scan, 지도 0.05 m):
+    # 안쪽 끝 벽 base_link x 0.205~0.22 (앞면 0.2196 이 벽에 닿음), 다리 안쪽 y +0.31 / -0.272 → 안쪽 폭 0.58 m (로봇 폭 0.49 m, 양옆 4.5 cm),
+    # 다리 앞 끝(입구)은 지도에서 base x 약 -0.38 → 다리 길이 약 0.59 m (지도 해상도 추정이라 줄자로 다시 재면 고친다)
+    tetra_lift_load_dock:
+      plugin: 'tetra_docking::TetraLiftDock'
+      detection_source: "lidar"
+      pocket_scan_topic: "/scan"
+      pocket_frame: "odom"
+      pocket_inner_width: 0.58
+      pocket_leg_length: 0.59
+      # 입구에서 base_link 까지. 앞면이 벽에 닿는 깊이(0.59 - 0.2196 = 0.37)보다 2 cm 깊게 두어, 범퍼 접촉 도착(도크 자세 0.15 m 앞부터)이 자세보다 먼저 오게 한다
+      pocket_insert_depth: 0.39
+      # 전방 SICK(+-124도)은 다리 사이로 들어가면 다리 앞 끝이 시야 뒤로 빠진다. 입구를 다리 앞 끝이 아니라 안쪽 끝 벽 - 다리 길이로 잰다
+      pocket_reference: "back_wall"
+      # 다 들어가면 다리가 입구 0.33 m 안쪽부터만 보인다 (기본 0.25 m 로는 마지막 구간에 다리를 못 찾는다)
+      pocket_min_leg_span: 0.15
+      pocket_band_half_width: 0.06
+      pocket_max_width_error: 0.05
+      pocket_max_yaw_change: 0.35
+      # 양옆 여유가 4.5 cm 뿐이라 H 값(0.03)이면 조금만 비껴도 멈춘다
+      pocket_entry_margin: 0.01
+      pocket_entry_lookahead: 0.03
+      pocket_min_side_clearance: 0.01
+      # 앞면이 안쪽 끝 벽에 닿아야 도착이라(범퍼 접촉) 앞 여유 검사는 벽을 지나 5 cm 까지 허용한다
+      pocket_min_front_clearance: -0.05
+      pocket_lost_timeout: 2.0
+      pocket_filter_coef: 0.3
+      footprint_front: 0.219575
+      footprint_back: -0.3955
+      footprint_half_width: 0.245
+      docking_threshold: 0.02
+      # 도착 신호는 앞 범퍼(0x01). 관제 작업대 위치 설정 '범퍼로 도킹 확인'이 목표마다 bumper_as_contact 를 켠다
+      bumper_topic: "bumper_data"
+      bumper_mask: 1
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
+      # staging = 짐 뜨는 자리에서 1.2 m 뒤 (앞면이 입구 약 0.6 m 앞). 언도킹도 그만큼 곧게 후진해 다리 사이를 빠져나온다
+      staging_x_offset: -1.2
+      staging_yaw_offset: 0.0
+      use_external_detection_pose: false
+      # 보드 CN 코드(conveyor_auto_move_cmd): M 은 1 올림, 0 내림
+      lift_action_mode: 1
+      filter_coef: 0.1
+
+    tetra_lift_unload_dock:
+      plugin: 'tetra_docking::TetraLiftDock'
+      detection_source: "lidar"
+      pocket_scan_topic: "/scan"
+      pocket_frame: "odom"
+      pocket_inner_width: 0.58
+      pocket_leg_length: 0.59
+      pocket_insert_depth: 0.39
+      pocket_reference: "back_wall"
+      pocket_min_leg_span: 0.15
+      pocket_band_half_width: 0.06
+      pocket_max_width_error: 0.05
+      pocket_max_yaw_change: 0.35
+      pocket_entry_margin: 0.01
+      pocket_entry_lookahead: 0.03
+      pocket_min_side_clearance: 0.01
+      pocket_min_front_clearance: -0.05
+      pocket_lost_timeout: 2.0
+      pocket_filter_coef: 0.3
+      footprint_front: 0.219575
+      footprint_back: -0.3955
+      footprint_half_width: 0.245
+      docking_threshold: 0.02
+      bumper_topic: "bumper_data"
+      bumper_mask: 1
+      bumper_as_contact: false
+      bumper_contact_window: 0.15
+      bumper_contact_overtravel: 0.05
+      bumper_contact_hold: 0.1
+      staging_x_offset: -1.2
+      staging_yaw_offset: 0.0
+      use_external_detection_pose: false
+      lift_action_mode: 0
+      filter_coef: 0.1
+
+    controller:
+      k_phi: 3.0
+      k_delta: 2.0
+      v_linear_min: 0.0385
+      v_linear_max: 0.10
+      # 라이다로 보므로 위 서버(후면 카메라 번짐 때문에 0.06)보다 빨리 돌아도 된다
+      v_angular_max: 0.3
+      slowdown_radius: 0.65
+      use_collision_detection: true
+      costmap_topic: "local_costmap/costmap_raw"
+      footprint_topic: "local_costmap/published_footprint"
+      transform_tolerance: 0.1
+      projection_time: 1.0
+      simulation_time_step: 0.1
+      # 다리 사이에서는 costmap 이 다리를 충돌로 본다. 도크 자세에서 insert_depth + 앞 0.22 + 0.1 + 여유 안은 검사하지 않고
+      # 플러그인의 스캔 여유 검사(pocket_min_side_clearance·entry_margin)가 맡는다 (H 와 같은 방식, 실행 중 못 바꿈)
+      dock_collision_threshold: 0.8

@@ -205,11 +205,16 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       | 모델 | 처음 방식 | line_scan_topic | ㄷ 자 포트(pocket_scan_topic) | 마커 → 도크(tag_tf_as_detection, translation_x) | lift_action_mode(적재·내리기) |
       |---|---|---|---|---|---|
       | h | lidar(포트) | /scan_merge | /scan_merge | 켬, -0.72 (충전 도크 값) | 2 · 0 |
-      | m | tag | /scan2 (뒤로 도킹) | 없음: 포트 계산이 앞으로 들어가는 기준 | 끔 (예전 그대로 마커 자세) | 1 · 0 |
+      | m | tag | /scan2 (뒤로 도킹) | 기본 서버엔 없음. 전진 서버 `lift_docking_server` 에 /scan (아래) | 끔 (예전 그대로 마커 자세) | 1 · 0 |
       | mh | tag | /scan_merge | 없음: 리프트가 허리 | 켬, -0.645 | -1 (보내지 않음) |
       | edu·sm | tag | /scan | 없음: 적재 리프트 없음 | 켬, -0.34 | -1 |
       | s | tag | /scan_filtered | 없음: 적재 리프트 없음 | 켬, -0.34 (SM 값, S 실기 미측정) | -1 |
       마커 자리·staging(-0.7)·도착 폭은 작업대마다 다르므로 실기에서 맞춘다. 시뮬레이션(tetra_lab navigation_sim.yaml)에는 아직 작업대 도크가 없다.
+    - **M 작업대 전진 도킹 서버** (2026-12-14): Jazzy docking_server 는 `dock_backwards` 를 서버 전체 값으로 두고 실행 중에 못 바꾼다. M 은 충전기에 후진으로 붙어
+      ㄷ 자 작업대에 앞으로 들어갈 수 없어, `navigation_m.yaml` 끝의 `lift_docking_server`(dock_backwards false, 작업대 도크 둘만, 전방 SICK `/scan`, `pocket_reference: back_wall`)를
+      `launch/lift_docking_setup.py` 가 그 블록이 있는 모델에서만 따로 띄운다 (액션 `lift_dock_robot`·`lift_undock_robot`, cmd_vel → cmd_vel_nav2, 자기 lifecycle manager `lifecycle_manager_lift_docking`:
+      못 떠도 주행 전체가 멈추지 않게). 관제가 방식이 lidar 인 작업대만 그쪽으로 보낸다(TetraSingleManagement `lift-dock-server.ts`).
+      포트 치수는 2026-12-14 사무실 작업대에서 밀어 넣은 자세의 스캔·지도로 잰 값(안쪽 폭 0.58, 다리 0.59 추정)이라 줄자로 다시 재면 고친다. 양옆 여유가 4.5 cm 뿐이라 여유 검사 값을 H 보다 좁혔다.
 20. **조이스틱 종류** (브링업 인자 `joy_profile`, 기본 `logitech`, 2026-12-09): `tetra_bringup/launch/joystick_launch.py`(bringup_common 이 다시 내보냄)의 `joystick_node()` 가
     `logitech` 이면 예전 그대로 `joy_node`, `dualsense`(PS5)면 `game_controller_node` 를 띄운다. 모델 런치 6개는 바퀴 드라이버 파라미터에 `**joy_profile_parameter()` 로 같은 값을 넘긴다
     (드라이버가 joy 노드보다 먼저 나와도 읽히게 LaunchConfiguration 기본값을 준다). 로봇마다 robot.env `TETRA_LAUNCH_ARGS` 에 `joy_profile:=dualsense` 를 넣고 `start_real_robot.sh restart`.

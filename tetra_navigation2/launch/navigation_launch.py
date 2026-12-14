@@ -34,6 +34,7 @@ from nav2_common.launch import RewrittenYaml
 # 같은 폴더의 런치 모듈 (tetra_bringup 의 tetra_serial_ports.py 와 같은 방식)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from drop_detection_setup import resolve_drop_detection  # noqa: E402
+from lift_docking_setup import resolve_lift_docking  # noqa: E402
 
 
 # 관리자 설정 → 주행 설정에서 고른 경로 추적 제어기·전역 경로 계획기 (관제 API 가 controller:=, planner:= 로 넘긴다).
@@ -482,6 +483,8 @@ def generate_launch_description():
         args=[os.path.join(bringup_dir, 'params', 'reverse_driving'), os.path.join(bringup_dir, 'behavior_trees')],
     ))
     ld.add_action(OpaqueFunction(function=resolve_drop_detection, args=[os.path.join(bringup_dir, 'params')]))
+    # 작업대 전진 도킹 서버 (lift_docking_setup.py, 모델 YAML 에 lift_docking_server 가 있을 때만)
+    ld.add_action(OpaqueFunction(function=resolve_lift_docking, args=[configured_params, remappings]))
     # Add the actions to launch all of the navigation nodes
     ld.add_action(load_nodes)
     ld.add_action(load_composable_nodes)
