@@ -98,19 +98,37 @@ local_costmap:
       # stvl_layer = 전방 RealSense 점구름(/camera1/depth/color/points, 브링업 realsense_pointcloud 기본 true).
       # 2D 라이다 평면 밖(낮은 물건, 책상 상판처럼 떠 있는 것)을 막는다. obstacle_layer 에 넣지 않고 따로 둔 이유:
       # 라이다 광선이 같은 2D 칸을 지워 카메라가 본 낮은·높은 장애물이 매 주기 깜박인다. STVL 은 3D 복셀이고 카메라 시야(절두체) 안에서만 지운다
-      plugins: ["obstacle_layer", "stvl_layer", "inflation_layer"]
+      plugins: ["obstacle_layer", "virtual_wall_layer", "stvl_layer", "inflation_layer"]
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         # RPP 의 비용 감속은 발자국에서 cost_scaling_dist(0.45 m)까지만 본다 (내접 0.29 + 0.45 = 0.74 m 안쪽 비용만 쓰임).
         # 1.0 m 안의 비용 값은 2.58 일 때와 같고, costmap 갱신 CPU 가 약 26 % 준다 (격리 도메인 재생 실험)
         inflation_radius: 1.0
         cost_scaling_factor: 1.75 #3.0
+      # 가상벽은 라이다와 다른 레이어에 둔다 (EDU 와 같게, 2026-12-15). 같은 obstacle_layer 에 있으면 라이다 광선(clearing)이
+      # 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다. 지운·바꾼 벽은 API 가 costmap 을 비워 없앤다
+      virtual_wall_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        # 로봇 아래 칸을 지우지 않는다: 위치가 틀어져 벽 안에 들어가면 그대로 보여야 출발 거부 이유가 맞다
+        footprint_clearing_enabled: False
+        observation_sources: virtual_obstacle_source
+        virtual_obstacle_source:
+          topic: /Local_virtual_wall
+          data_type: PointCloud2
+          max_obstacle_height: 2.0
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지우고, 창 밖이면 "Sensor origin ... out of map bounds" 를 하루 수만 번 낸다. 벽은 표시만 한다
+          clearing: False
+          marking: True
+          obstacle_max_range: 100.0
+          raytrace_max_range: 101.0
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
         # 앞(scan=/scan_filtered_1)·뒤(scan2=/scan_filtered_2) SICK 둘 다. 예전 scan_b 는 정의가 없어 없는 토픽 /scan_b 를 구독했고
         # 뒤 라이다가 지역 costmap 에 빠져 BackUp·Spin·언도킹 충돌 검사가 뒤쪽 112도를 보지 못했다
-        observation_sources: scan scan2 virtual_obstacle_source drop_cloud
+        observation_sources: scan scan2 drop_cloud
         scan:
           topic: /scan_filtered_1 #/scan
           max_obstacle_height: 2.0
@@ -131,16 +149,6 @@ local_costmap:
           marking: True
           data_type: "LaserScan"
           inf_is_valid: False
-        virtual_obstacle_source:
-          topic: /Local_virtual_wall
-          data_type: PointCloud2
-          max_obstacle_height: 2.0
-          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
-          # 그 길의 라이다 장애물을 지우고, 창 밖이면 "Sensor origin ... out of map bounds" 를 하루 수만 번 낸다. 벽은 표시만 한다
-          clearing: False
-          marking: True
-          obstacle_max_range: 100.0
-          raytrace_max_range: 101.0
         # 턱·낭떠러지 표시 (tetra_util tetra_drop_detection drop_detector, 런치 인자 drop_detection:=true 일 때만 노드가 뜬다. 꺼져 있으면 토픽이 조용하다).
         # 점은 바닥 + 5 cm(base_footprint z 약 0.05)라 min_obstacle_height 를 0 아래로 둔다. 표시만 한다: 라이다 광선(2D)이 매 갱신 그 칸을 지우고
         # 같은 갱신에서 이 소스의 마지막 구름이 다시 표시한다. 감지기가 잊으면(빈 구름) 다음 라이다 광선이 지운다
@@ -215,7 +223,7 @@ global_costmap:
       resolution: 0.05
       track_unknown_space: true
       # 지역 costmap 과 같은 RealSense STVL. 전역에 없으면 RPP 가 낮은 장애물 앞에서 멈춘 뒤 계획기가 그 물체를 몰라 같은 길만 다시 준다
-      plugins: ["static_layer", "obstacle_layer", "stvl_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "virtual_wall_layer", "stvl_layer", "inflation_layer"]
       # 관제 API(TetraSingleManagement lib/robot/zones)가 보내는 PENALTY 구간("되도록 피함") 마스크.
       # 마스크 값(%)이 비용이 된다. 구간이 없으면 마스크가 0 이라 예전과 같다. 레이어가 아니라 filters 에 둔다 (모든 레이어 뒤에 적용)
       filters: ["zone_keepout_filter"]
@@ -223,10 +231,27 @@ global_costmap:
         plugin: "nav2_costmap_2d::KeepoutFilter"
         enabled: True
         filter_info_topic: "/costmap_filter_info"
+      # 가상벽은 라이다와 다른 레이어에 둔다 (EDU 와 같게, 2026-12-15). 같은 obstacle_layer 에 있으면 라이다 광선(clearing)이
+      # 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다. 지운·바꾼 벽은 API 가 costmap 을 비워 없앤다
+      virtual_wall_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        # 로봇 아래 칸을 지우지 않는다: 위치가 틀어져 벽 안에 들어가면 그대로 보여야 출발 거부 이유가 맞다
+        footprint_clearing_enabled: False
+        observation_sources: virtual_obstacle_source
+        virtual_obstacle_source:
+          topic: /Global_virtual_wall
+          data_type: PointCloud2
+          max_obstacle_height: 2.0
+          # 지역 costmap 의 virtual_obstacle_source 와 같은 이유로 지우지 않는다
+          clearing: False
+          marking: True
+          obstacle_max_range: 100.0
+          raytrace_max_range: 101.0
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: virtual_obstacle_source scan drop_cloud
+        observation_sources: scan drop_cloud
         scan:
           topic: /scan_merge #/scan
           max_obstacle_height: 2.0
@@ -237,15 +262,6 @@ global_costmap:
           raytrace_min_range: 0.0
           obstacle_max_range: 8.0
           obstacle_min_range: 0.0
-        virtual_obstacle_source:
-          topic: /Global_virtual_wall
-          data_type: PointCloud2
-          max_obstacle_height: 2.0
-          # 지역 costmap 의 virtual_obstacle_source 와 같은 이유로 지우지 않는다
-          clearing: False
-          marking: True
-          obstacle_max_range: 100.0
-          raytrace_max_range: 101.0
         # 지역 costmap 의 drop_cloud 와 같다. 전역에도 두어 계획기가 계단·낭떠러지를 돌아가는 길을 찾는다 (지역에만 있으면 RPP 가 앞에서 서기만 하고 같은 길을 다시 받는다)
         drop_cloud:
           topic: /drop_detection/obstacles

@@ -13,6 +13,7 @@ from launch_ros.actions import Node
 # 같은 디렉터리의 공용 모듈: 직렬 포트 스캔(tetra_serial_ports), 모델 공통 노드(bringup_common)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
+from lidar_masks import lidar_mask_node  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
     imu_standstill_gate_node,
@@ -130,10 +131,17 @@ def generate_launch_description():
 			[get_package_share_directory('sick_scan_xd'), '/launch/sick_tim_5xx.launch.py']),
 		),
 		
-		# laser filter (shadow_filter)
-		IncludeLaunchDescription(
-		PythonLaunchDescriptionSource(
-			[get_package_share_directory('laser_filters'), '/examples/shadow_filter_example.launch.py']),
+		# 관리자 라이다 마스크 구역 /scan → /scan_masked (lidar_masks.py). 구역이 없으면 그대로 넘긴다
+		lidar_mask_node('front_laser_mask', '/scan', '/scan_masked'),
+
+		# laser filter (shadow_filter) /scan_masked → /scan_filtered (costmap 입력). 예전 laser_filters 예제 런치
+		# (examples/shadow_filter_example.launch.py)와 같은 노드 이름·파라미터이고 입력만 마스크 뒤로 바꿨다. AMCL 은 원본 /scan 그대로
+		Node(
+			package='laser_filters',
+			executable='scan_to_scan_filter_chain',
+			name='scan_to_scan_filter_chain',
+			remappings=[('scan', '/scan_masked'), ('scan_filtered', '/scan_filtered')],
+			parameters=[os.path.join(get_package_share_directory('laser_filters'), 'examples', 'shadow_filter_example.yaml')],
 		),
 		
 		# cygbot 2D lidar

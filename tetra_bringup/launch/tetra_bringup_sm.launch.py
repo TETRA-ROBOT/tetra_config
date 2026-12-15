@@ -13,6 +13,7 @@ from launch_ros.actions import Node
 # 같은 디렉터리의 공용 모듈: 직렬 포트 스캔(tetra_serial_ports), 모델 공통 노드(bringup_common)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
+from lidar_masks import lidar_mask_node  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
     imu_standstill_gate_node,
@@ -118,7 +119,7 @@ def generate_launch_description():
         output='screen',
         remappings=[
             ('cloud_in', '/points2'),
-            ('scan', '/scan'),
+            ('scan', '/scan_unmasked'),  # laser_mask 가 /scan 으로 낸다 (lidar_masks.py)
         ],
         parameters=[{
             'target_frame': 'lidar_link',
@@ -180,6 +181,8 @@ def generate_launch_description():
             rosapi_node,
             kanavi_lidar_node,
             pointcloud_to_scan_node,
+            # 관리자 라이다 마스크 구역 /scan_unmasked → /scan (주행·AMCL·도킹이 보는 토픽 그대로). 구역이 없으면 그대로 넘긴다
+            lidar_mask_node('laser_mask', '/scan_unmasked', '/scan'),
             line_extraction_node,
 
             # 충전 도킹은 전방 RealSense 컬러 영상의 AprilTag(36h11, 0.1 m)로 한다 (navigation_sm.yaml docking_server).

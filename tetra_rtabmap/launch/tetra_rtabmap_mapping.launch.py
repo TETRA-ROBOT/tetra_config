@@ -30,7 +30,8 @@ def launch_setup(context, *args, **kwargs):
     rtabmap_arguments.extend([
         'Mem/NotLinkedNodesKept', 'false',
         'Mem/STMSize', '30',
-        'Mem/LaserScanNormalK', '20',
+        # 0: 20 이면 저장 점구름에 법선이 붙어 OctoMap(Grid/3D) 이 지역 격자를 버리고 /map 이 비었다 (rtabmap_settings.py core_arguments)
+        'Mem/LaserScanNormalK', '0',
         'Optimizer/Strategy','1',
         'Icp/VoxelSize', '0.05',
         'Icp/PointToPlaneK', '20',

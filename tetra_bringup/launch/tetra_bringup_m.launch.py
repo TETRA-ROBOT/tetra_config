@@ -16,6 +16,7 @@ from launch_ros.actions import Node
 # 같은 디렉터리의 공용 모듈: 직렬 포트 스캔(tetra_serial_ports), 모델 공통 노드(bringup_common)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tetra_serial_ports import serial_port_actions  # noqa: E402
+from lidar_masks import lidar_mask_node  # noqa: E402
 from bringup_common import (  # noqa: E402
     ekf_node,
     imu_standstill_gate_node,
@@ -155,15 +156,9 @@ def generate_launch_description():
 			[get_package_share_directory('sick_scan_xd'), '/launch/sick_tim_5xx.launch.py']),
 		),
 
-		# 전방 SICK 오검출 자리 지우기 /scan → /scan_masked (ㄷ 자 포트 검출 입력, params/laser_ghost_mask_m.yaml)
-		Node(
-			package='laser_filters',
-			executable='scan_to_scan_filter_chain',
-			name='front_laser_mask',
-			output='screen',
-			remappings=[('scan', '/scan'), ('scan_filtered', '/scan_masked')],
-			parameters=[os.path.join(get_package_share_directory('tetra_bringup'), 'params', 'laser_ghost_mask_m.yaml')],
-		),
+		# 관리자 라이다 마스크 구역 지우기 /scan → /scan_masked (ㄷ 자 포트 검출·관제 지도 라이다 입력, lidar_masks.py).
+		# 로봇별 구역 파일이 없으면 params/lidar_masks_default_m.json(전방 SICK 빔 206 오검출 자리)을 지운다
+		lidar_mask_node('front_laser_mask', '/scan', '/scan_masked', model='m'),
 		# 그 위에 그림자 점 필터 /scan_masked → /scan_filtered (costmap·collision_monitor 입력, params/laser_shadow_filter_m.yaml)
 		Node(
 			package='laser_filters',

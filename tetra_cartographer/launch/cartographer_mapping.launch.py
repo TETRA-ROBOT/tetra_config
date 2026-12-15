@@ -1,4 +1,4 @@
-"""웹 관제가 매핑 모드에서 띄우는 Cartographer 2D SLAM (지금은 EDU 만 쓴다, launch-plan.ts resolveSlamLaunch).
+"""웹 관제가 매핑 모드에서 띄우는 Cartographer 2D SLAM (2026-12-15 부터 모든 모델 기본, launch-plan.ts resolveSlamLaunch).
 
 Nav2 는 끄지 않고 lifecycle 로 일시정지만 하므로(service-caller.ts runMapping) 여기서는 SLAM 노드만 띄운다.
 모델별 cartographer_<model>.launch.py 와 다른 점:
@@ -8,6 +8,9 @@ Nav2 는 끄지 않고 lifecycle 로 일시정지만 하므로(service-caller.ts
   - cartographer_node 를 -collect_metrics 로 띄운다. 웹 관제가 read_metrics 로 스캔 매칭 점수를 읽어 매핑 정확도로 보여 준다.
 scan_topic: tetra_lds_2d.lua 는 2D 스캔 하나(scan)를 받는다. H·MH 는 두 라이다를 합친 /scan_merge 만 내므로
 웹 관제가 scan_topic:=/scan_merge 를 넘긴다 (launch-plan.ts). 예전에는 /scan 을 기다리며 지도를 만들지 못했다.
+M 은 오검출을 지운 /scan_masked 를 넘긴다.
+/map: Cartographer 는 0~100 확률을 내서 trinary_map_relay.py 가 slam_toolbox 와 같은 0·100·-1 로 바꿔 낸다
+(맵핑 중 Nav2 static layer·웹 관제 경계 찾기가 벽을 빈 칸으로 읽지 않게).
 """
 
 import os
@@ -63,5 +66,14 @@ def generate_launch_description() -> LaunchDescription:
             output='screen',
             parameters=[{'use_sim_time': use_sim_time}],
             arguments=['-resolution', resolution, '-publish_period_sec', publish_period_sec],
+            # 확률 지도는 아래 relay 가 받아 세 값으로 바꿔 /map 으로 낸다
+            remappings=[('map', 'map_probability')],
+        ),
+        Node(
+            package='tetra_cartographer',
+            executable='trinary_map_relay.py',
+            name='cartographer_trinary_map',
+            output='screen',
+            parameters=[{'use_sim_time': use_sim_time}],
         ),
     ])

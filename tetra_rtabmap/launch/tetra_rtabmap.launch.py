@@ -6,6 +6,11 @@ from launch_ros.actions import Node
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 
 import os
+import sys
+
+# 같은 폴더의 rtabmap_settings.py. realpath: symlink 설치면 install 쪽에는 빌드 전까지 새 파일이 없어 소스 폴더에서 읽는다
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from rtabmap_settings import core_arguments, node_parameters, sensor_profile  # noqa: E402
 
 # 위치추정이 띄우는 Nav2 의 기본 파라미터 (모델 YAML 이 없을 때). 3D 브링업("3d" 모델)은 S 몸체다
 FALLBACK_NAV_MODEL = 's'
@@ -38,33 +43,12 @@ def nav_params_for(robot_model: str) -> tuple:
     return fallback, f'navigation_{model}.yaml 이 없어 navigation_{FALLBACK_NAV_MODEL}.yaml 로 주행을 띄웁니다'
 
 
-# 센서마다 다른 값. livox 는 예전 값 그대로다 (3D 브링업 MID360).
-# realsense: H·MH 전방 D455 점구름(/camera1/depth/color/points). 4 m 에서 끊고(브링업 clip_distance) 시야가 87° 라
-# ICP 복셀·대응 거리를 줄이고 격자 거리를 4 m 로 둔다. 바닥 높이 0.5 m(리복스 값)면 낮은 장애물이 바닥이 되어 0.05 m 로 둔다
-SENSOR_PROFILES = {
-    'livox': {
-        'Icp/VoxelSize': '0.15',
-        'Icp/MaxCorrespondenceDistance': '1',
-        'Grid/RangeMax': '15.0',
-        'Grid/MaxGroundHeight': '0.5',
-    },
-    'realsense': {
-        'Icp/VoxelSize': '0.05',
-        'Icp/MaxCorrespondenceDistance': '0.15',
-        'Grid/RangeMax': '4.0',
-        'Grid/MaxGroundHeight': '0.05',
-    },
-}
-
-
 def launch_setup(context, *args, **kwargs):
     use_sim_time_str = LaunchConfiguration('use_sim_time').perform(context).lower()
     use_sim_time = (use_sim_time_str == 'true')
     lidar_topic = LaunchConfiguration('lidar_topic').perform(context)
     sensor = LaunchConfiguration('sensor').perform(context)
-    if sensor not in SENSOR_PROFILES:
-        raise RuntimeError(f"unknown sensor '{sensor}' (livox | realsense)")
-    profile = SENSOR_PROFILES[sensor]
+    profile = sensor_profile(sensor)
     mapping = LaunchConfiguration('mapping').perform(context).lower()
     # 예전에는 이 줄이 없어 런치가 늘 NameError 로 끝났다 (웹 관제 3D 매핑·위치 추정이 뜨지 않음)
     db_name = LaunchConfiguration('db_name').perform(context)
@@ -75,9 +59,6 @@ def launch_setup(context, *args, **kwargs):
         legacy_path = f'/home/tetra/.ros/{db_name}.db'
         if os.path.isfile(legacy_path):
             db_path = legacy_path
-
-    incremental_memory = 'true' if mapping == 'true' else 'false'
-    initwmwithallnodes = 'false' if mapping == 'true' else 'true'
 
     if mapping == 'true':
         rviz_config_file = 'rtabmap_mapping.rviz'
@@ -96,27 +77,7 @@ def launch_setup(context, *args, **kwargs):
         if not os.path.isfile(db_path):
             raise RuntimeError(f"Map file not found at {db_path}")
 
-    rtabmap_arguments.extend([
-        'Mem/NotLinkedNodesKept', 'false',
-        'Mem/STMSize', '30',
-        'Mem/LaserScanNormalK', '20',
-        'Optimizer/Strategy','1', # 1: g2o / 2: GTSAM 
-        'Icp/VoxelSize', profile['Icp/VoxelSize'],
-        'Icp/PointToPlaneK', '20',
-        'Icp/PointToPlaneRadius', '0',
-        'Icp/PointToPlane', 'true',
-        'Icp/Iterations', '10',
-        'Icp/Epsilon', '0.001',
-        'Icp/MaxTranslation', '0.5', #3.0
-        'Icp/MaxRotation', '0.5', #0.78
-        'Icp/MaxCorrespondenceDistance', profile['Icp/MaxCorrespondenceDistance'],
-        'Icp/Strategy', '1',
-        'Icp/OutlierRatio', '0.7',
-        'Icp/CorrespondenceRatio', '0.2',
-        'Rtabmap/DetectionRate', '10.0',
-        'Vis/MaxFeatures', '0', #add...not used 3D images..
-        'Vis/MinInliers', '0', #add...not used 3D images..
-    ])
+    rtabmap_arguments.extend(core_arguments(profile))
 
     # point_cloud_assembler 는 띄우지 않는다: rtabmap 이 lidar_topic 을 바로 받고 아무도 /cloud 를 내지 않아 경고만 남겼고,
     # 2026-12-07 14:07 끌 때 abort(SIGABRT)해 Ubuntu 오류 창(apport)이 키오스크 위에 떴다. 모아 쓰려면 tetra_rtabmap_mapping.launch.py 를 본다
@@ -125,37 +86,11 @@ def launch_setup(context, *args, **kwargs):
         package='rtabmap_slam',
         executable='rtabmap',
         output='screen',
-        parameters=[{
-            'frame_id': 'base_footprint',
-            'subscribe_depth': False,
-            'subscribe_rgb': False,
-            'subscribe_scan': False,
-            'subscribe_scan_cloud': True,
-            'approx_sync': True,
-            'wait_for_transform': 0.2,
-            'use_sim_time': use_sim_time,
-            'Mem/IncrementalMemory': incremental_memory,
-            'Mem/InitWMWithAllNodes': initwmwithallnodes,
-            'Mem/BinDataKept': 'false', # add... default: false
-            'Mem/ReduceGraph': 'true', # add... default: false
-            'Grid/Sensor': '0',
-            'Grid/RayTracing': 'true',
-            'Grid/3D': 'true',
-            'Grid/RangeMax': profile['Grid/RangeMax'],
-            'Grid/MaxObstacleHeight': '2.0',
-            'Grid/MaxGroundHeight': profile['Grid/MaxGroundHeight'],
-            'Grid/NormalsSegmentation': 'false',
-            'Grid/CellSize': '0.05',
-            'database_path': db_path,
-            'Optimizer/Strategy': '1',
-            'Reg/Force3DoF': 'true', #add.. only 2D pose
-            
-        }],
-        #arguments=rtabmap_arguments,
+        # 값과 이유는 rtabmap_settings.py (오도메트리는 TF 의 EKF odom→base_footprint 로 받는다)
+        parameters=[node_parameters(profile, mapping == 'true', db_path, use_sim_time)],
         arguments=rtabmap_arguments + ['--ros-args', '--log-level', 'WARN'],
         remappings=[
             ('scan_cloud', lidar_topic),
-            ('odom', 'odom'),
         ],
     )
 

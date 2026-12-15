@@ -194,15 +194,33 @@ local_costmap:
       # 차체 메시(tetra_dsv_sm/edu.stl)와 URDF base_footprint 상자가 x -0.350~0.142, y ±0.230 이다. 예전 값(S 를 복사한 뒤 -0.318, 좌우 0.215)은
       # 뒤가 3.2 cm, 좌우가 1.5 cm 작아 제자리 회전 반경을 0.384 m 로 잡았다 (실제 0.419 m). 앞은 메시보다 넉넉한 예전 0.1675 를 둔다
       footprint: "[[0.1675,0.23], [-0.35,0.23], [-0.35,-0.23], [0.1675,-0.23]]"
-      plugins: ["obstacle_layer",  "inflation_layer"] # "stvl_layer",
+      plugins: ["obstacle_layer", "virtual_wall_layer",  "inflation_layer"] # "stvl_layer",
       inflation_layer:
         plugin: "nav2_costmap_2d::InflationLayer"
         inflation_radius: 2.58 #1.0
         cost_scaling_factor: 1.75 #3.0
+      # 가상벽은 라이다와 다른 레이어에 둔다 (EDU 와 같게, 2026-12-15). 같은 obstacle_layer 에 있으면 라이다 광선(clearing)이
+      # 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다. 지운·바꾼 벽은 API 가 costmap 을 비워 없앤다
+      virtual_wall_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        # 로봇 아래 칸을 지우지 않는다: 위치가 틀어져 벽 안에 들어가면 그대로 보여야 출발 거부 이유가 맞다
+        footprint_clearing_enabled: False
+        observation_sources: virtual_obstacle_source
+        virtual_obstacle_source:
+          topic: /Local_virtual_wall
+          data_type: PointCloud2
+          max_obstacle_height: 2.0
+          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
+          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
+          clearing: False
+          marking: True
+          obstacle_max_range: 100.0
+          raytrace_max_range: 101.0
       obstacle_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: scan virtual_obstacle_source scan2
+        observation_sources: scan scan2
         scan:
           topic: /scan
           max_obstacle_height: 2.0
@@ -223,16 +241,6 @@ local_costmap:
           marking: True
           data_type: "LaserScan"
           inf_is_valid: False
-        virtual_obstacle_source:
-          topic: /Local_virtual_wall
-          data_type: PointCloud2
-          max_obstacle_height: 2.0
-          # 가상벽 점구름은 map 프레임이라 센서 원점이 지도 원점이다. clearing 이면 지도 원점에서 벽 점마다 광선을 그어
-          # 그 길의 라이다 장애물을 지운다 (MH·EDU 와 같게 벽은 표시만 한다)
-          clearing: False
-          marking: True
-          obstacle_max_range: 100.0
-          raytrace_max_range: 101.0
       stvl_layer:
         plugin: "spatio_temporal_voxel_layer/SpatioTemporalVoxelLayer"
         enabled: true
@@ -307,7 +315,7 @@ global_costmap:
       footprint: "[[0.1675,0.23], [-0.35,0.23], [-0.35,-0.23], [0.1675,-0.23]]"
       resolution: 0.05
       track_unknown_space: true
-      plugins: ["static_layer", "obstacle_layer", "inflation_layer"]
+      plugins: ["static_layer", "obstacle_layer", "virtual_wall_layer", "inflation_layer"]
       # 관제 API(TetraSingleManagement lib/robot/zones)가 보내는 PENALTY 구간("되도록 피함") 마스크.
       # 마스크 값(%)이 비용이 된다. 구간이 없으면 마스크가 0 이라 예전과 같다. 레이어가 아니라 filters 에 둔다 (모든 레이어 뒤에 적용)
       filters: ["zone_keepout_filter"]
@@ -315,20 +323,14 @@ global_costmap:
         plugin: "nav2_costmap_2d::KeepoutFilter"
         enabled: True
         filter_info_topic: "/costmap_filter_info"
-      obstacle_layer:
+      # 가상벽은 라이다와 다른 레이어에 둔다 (EDU 와 같게, 2026-12-15). 같은 obstacle_layer 에 있으면 라이다 광선(clearing)이
+      # 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다. 지운·바꾼 벽은 API 가 costmap 을 비워 없앤다
+      virtual_wall_layer:
         plugin: "nav2_costmap_2d::ObstacleLayer"
         enabled: True
-        observation_sources: virtual_obstacle_source scan
-        scan:
-          topic: /scan
-          max_obstacle_height: 2.0
-          clearing: True
-          marking: True
-          data_type: "LaserScan"
-          raytrace_max_range: 9.0
-          raytrace_min_range: 0.0
-          obstacle_max_range: 8.0
-          obstacle_min_range: 0.0
+        # 로봇 아래 칸을 지우지 않는다: 위치가 틀어져 벽 안에 들어가면 그대로 보여야 출발 거부 이유가 맞다
+        footprint_clearing_enabled: False
+        observation_sources: virtual_obstacle_source
         virtual_obstacle_source:
           topic: /Global_virtual_wall
           data_type: PointCloud2
@@ -339,6 +341,20 @@ global_costmap:
           marking: True
           obstacle_max_range: 100.0
           raytrace_max_range: 101.0
+      obstacle_layer:
+        plugin: "nav2_costmap_2d::ObstacleLayer"
+        enabled: True
+        observation_sources: scan
+        scan:
+          topic: /scan
+          max_obstacle_height: 2.0
+          clearing: True
+          marking: True
+          data_type: "LaserScan"
+          raytrace_max_range: 9.0
+          raytrace_min_range: 0.0
+          obstacle_max_range: 8.0
+          obstacle_min_range: 0.0
       static_layer:
         plugin: "nav2_costmap_2d::StaticLayer"
         map_subscribe_transient_local: True

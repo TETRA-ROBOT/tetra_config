@@ -9,7 +9,7 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
 |---|---|---|
 | `tetra_bringup` | 6종 로봇 모델별 메인 브링업 런치 및 EKF 필터 설정 | `launch/tetra_bringup_*.launch.py`, `params/ekf_<model>.yaml` |
 | `tetra_navigation2` | Nav2 자율주행 스택 (BT Navigator, Costmap, Controller, Planner) | `launch/tetra_navigation_<model>.launch.py` → `navigation_launch.py`, `params/navigation_<model>.yaml`·`amcl_localization_<model>.yaml` |
-| `tetra_cartographer` | Cartographer 2D SLAM 과 3D 매핑 엔진(RealSense) 런치·Lua | `launch/cartographer_mapping.launch.py`(웹 관제 2D), `cartographer_3d_mapping.launch.py`(웹 관제 3D 엔진), `cartographer_<model>.launch.py`(손으로), `config/*.lua` |
+| `tetra_cartographer` | Cartographer 2D SLAM 과 3D 매핑 엔진(RealSense) 런치·Lua. 2026-12-15 부터 웹 관제 2D 매핑 기본 엔진(모든 모델). 웹 관제 2D 런치는 확률 지도를 `scripts/trinary_map_relay.py` 가 0·100·-1 로 바꿔 `/map` 으로 낸다(occupancy grid 는 `map_probability`, 시험 `test/`) | `launch/cartographer_mapping.launch.py`(웹 관제 2D), `cartographer_3d_mapping.launch.py`(웹 관제 3D 엔진), `cartographer_<model>.launch.py`(손으로), `config/*.lua` |
 | `tetra_rtabmap` | RTAB-Map 기반 3D Visual/LiDAR SLAM 및 메모리 관리 | `launch/tetra_rtabmap.launch.py` |
 | `tetra_lio_sam` | LIO-SAM 3D 매핑 엔진(Livox MID-360) 런치·파라미터, Livox 점 변환기, map→odom 브리지 | `launch/lio_sam_mapping.launch.py`(웹 관제 3D 엔진), `params/lio_sam_mid360.yaml`·`extrinsics_<model>.yaml` |
 
@@ -64,6 +64,9 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
    velocity_polygon 의 속도 구간은 빈틈없이 덮는다: 덮지 않는 속도에서는 직전 다각형이 남고 "Velocity is not covered" 경고가 난다. SM 은 뒤 센서가 없어 MPPI `vx_min: 0.0`.
    모든 모델 YAML 에 `docking_server` 섹션이 있어야 한다 (navigation_launch.py 가 늘 띄움. 없으면 Nav2 전체가 활성화되지 않는다. S 는 2026-12-02 에 SM 구성으로 넣음, 도크 기하는 S 실기에서 다시 잰다).
    가상벽(virtual_obstacle_source)은 모든 모델에서 `clearing: False` 다 (map 원점에서 광선을 그어 라이다 장애물을 지웠다). 벽을 지우면 관제가 costmap 을 비운다.
+   **가상벽은 모든 모델(시뮬레이션 navigation_sim.yaml 포함)에서 라이다와 다른 레이어 `virtual_wall_layer`(ObstacleLayer, footprint_clearing_enabled False)에 있다** (2026-12-15, 예전에는 EDU 만).
+   같은 obstacle_layer 에 있으면 라이다 광선(clearing)이 지나가며 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다.
+   plugins 순서는 obstacle_layer 바로 뒤(inflation 앞). 경로 지정 주행은 Route Server 가 costmap 을 안 봐서 관제가 벽을 지나는 구간을 닫는다 (TetraSingleManagement `route-wall-guard.ts`).
    `navigation_launch.py` 는 `use_respawn` 기본 True (죽은 노드를 다시 띄우면 lifecycle_manager 가 다시 활성화), controller_server 로그는 `controller_log_level`(기본 error, 제어 주기 경고로 로그가 1.4 GB 까지 컸다).
    H footprint 는 뒤쪽 안테나(7 cm)까지 넣어 뒤 끝이 -0.504 m 다. 장착물이 차체 밖으로 나오면 footprint 와 정지 다각형을 같이 늘린다.
    **막혔을 때 후진** (런치 인자 `reverse_driving`, 기본 false, 2026-12-07, 관제 옵션 `allow_reverse_driving`): `navigation_launch.py` `_resolve_reverse_params` 가
@@ -149,13 +152,24 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     관제의 관리자 설정 → 주행 설정이 고르고 Nav2 를 다시 띄운다 (TetraSingleManagement AGENTS "주행 설정"). 파일마다 독립 configure 로 확인했다(MPPI 는 local_costmap 이 있어야 configure 된다).
     파일을 더하면 `params/algorithms/README.md` 와 관제 `lib/robot/nav-algorithms.ts` 목록을 같이 고친다. TEB 는 Jazzy 패키지가 없어 파일을 두지 않았다.
 16. **3D 매핑 엔진** (2026-12-01, 관제 관리자 설정 → 서비스 `slam_engine_3d`, TetraSingleManagement AGENTS "3D 매핑 엔진"):
-    - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다 (`SENSOR_PROFILES`).
-      RealSense 는 4 m 에서 끊겨(브링업 clip_distance) 격자 4 m, 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다). 관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+    - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다.
+      노드 값은 `launch/rtabmap_settings.py`(순수 함수 `SENSOR_PROFILES`·`core_arguments`·`node_parameters`, 시험 `python3 -m pytest tetra_rtabmap/test`)에 있다.
+      RealSense 는 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다), 격자 3 m(깊이는 4 m 에서 끊기지만 3 m 밖 바닥 점이 ±0.12 m 로 흩어져 낮은 장애물로 찍혔다. ICP 는 4 m 전부 씀).
+      관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+      **2026-12-15 "RealSense 3D 맵핑이 지도도 안 보이고 잘 안 그려짐" (M 녹화 44 초 재생, 도메인 77, TF·지도 토픽을 따로 써서 다른 시험과 섞이지 않게)**:
+      ① `Mem/LaserScanNormalK` 20 → 0. 20 이면 노드마다 저장 점구름에 법선이 붙어(XYZ+법선, OpenCV type 53) RTAB-Map 0.23 OctoMap(`Grid/3D`+`Grid/RayTracing`)이
+      'local occupancy grids are not 3d' 로 지역 격자를 모두 버린다 → `/map` 이 한 번도 안 나오고 `/rtabmap/get_map` 도 0x0 (화면에 지도 없음, 저장 실패). 0 이면 바로 /map·get_map 이 나온다.
+      센서와 상관없는 값이라 손으로 쓰는 `tetra_rtabmap_mapping.launch.py`·`tetra_rtabmap_nav2.launch.py` 도 0 으로 바꿨다. 점-면 ICP 법선은 `Icp/PointToPlaneK` 로 맞출 때 계산한다.
+      ② 오도메트리를 `/odom` 토픽(바퀴만)이 아니라 TF `odom→base_footprint`(EKF 바퀴+IMU, `odom_frame_id: odom`)로 받는다. 토픽이면 그래프·map→odom 이 바퀴 자세 기준이라
+      나머지(Nav2·관제)가 쓰는 EKF TF 와 어긋난다 (재생: 정지 상태에서도 첫 노드가 4 cm 다른 자리, 회전할수록 커짐).
+      ③ 영상 구독이 없어 `Reg/Strategy 1`(ICP)·`RGBD/ProximityPathMaxNeighbors 1` 을 적었고(rtabmap 이 어차피 바꾸며 경고), 쓰지 않는 `Vis/*` 를 뺐다.
+      정지 녹화라 움직일 때의 ICP 맞춤·루프 품질은 아직 실기로 보지 않았다 (시야 87°·4 m 라 제자리 회전·빈 벽 앞에서 ICP 가 약하다).
       RTAB-Map 0.22 에서 웹 관제는 PointCloud2 를 `subscribe_scan_cloud` 로 받으므로 격자 생성은 `Grid/Sensor: '0'` (laserScanRaw 경로)을 쓴다. `Grid/Sensor: '1'` 은 RGB-D depth/image 경로라 이미지 구독이 없는 현재 구성에서는 비어 있다. 예전 `Grid/FromScan` 은 이 버전에서 유효한 파라미터가 아니며, 기존 DB 노드의 누락된 격자 셀은 설정 변경만으로 복구되지 않는다.
       예전에는 `launch_setup` 이 `db_name` 을 정의하지 않아 런치가 늘 NameError 로 끝났다 (2026-08-28 543b0b5 부터).
       **토픽·서비스 이름**: 이름공간 없이 띄워 토픽은 `/map`·`/info`·`/localization_pose`·`/mapGraph`(루트), 서비스는 `/rtabmap/get_map`·`/rtabmap/publish_map`·`/rtabmap/set_mode_*`(노드 이름 아래)다 (합성 데이터로 확인 2026-12-07).
       **`/map` 은 그래프에 노드가 더해질 때만 나온다** (transient_local). 로봇이 서 있으면 몇 분이고 오지 않는다 (합성 데이터: 움직일 때 약 0.6 Hz, 멈춘 뒤 25 초 동안 0 번, `/info` 는 3.3 Hz).
       그래서 관제는 저장할 때 `/rtabmap/get_map`(nav_msgs/GetMap, 서 있어도 지금 그래프로 만들어 줌)으로 받는다. 2026-12-03 H 에서 '지도가 갱신되지 않고 있습니다' 로 저장이 두 번 막힌 원인.
+      맵핑을 시작한 뒤 첫 `/map` 이 오기 전에도 같은 서비스로 첫 지도를 받아 화면에 보낸다 (TetraSingleManagement `services/rtabmap-first-map.ts`).
       **map→odom 은 RTAB-Map 이 낸다.** 2D 주행 런치(AMCL)가 떠 있으면 map→odom 이 둘이 되어 화면에 로봇이 둘 보인다 (2026-12-03 H: 12-02 16:44 에 띄운 2D Nav2 가 3D 매핑 10:42~11:02 내내 떠 있었음).
       관제가 RTAB-Map 을 띄우기 전에 2D Nav2·SLAM 런치를, 2D 로 돌아갈 때 RTAB-Map 을 내린다 (TetraSingleManagement `services/map-odom-sources.ts`). 손으로 띄울 때도 둘을 같이 두지 않는다.
       `point_cloud_assembler` 는 `tetra_rtabmap.launch.py` 에서 뺐다 (2026-12-08): 입력 `/cloud` 를 아무도 내지 않아 쓰는 곳이 없었고, 2026-12-07 14:07 에 abort 로 죽어 apport 창이 키오스크를 가렸다.
@@ -217,11 +231,22 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       못 떠도 주행 전체가 멈추지 않게). 관제가 방식이 lidar 인 작업대만 그쪽으로 보낸다(TetraSingleManagement `lift-dock-server.ts`).
       포트 치수는 2026-12-14 사무실 작업대에서 밀어 넣은 자세의 스캔·지도로 잰 값(안쪽 폭 0.58, 다리 0.59 추정)이라 줄자로 다시 재면 고친다. 양옆 여유가 4.5 cm 뿐이라 여유 검사 값을 H 보다 좁혔다.
       입구 앞 정렬(`pocket_align`) 뒤 제어기 충돌 검사는 정렬 자리에서 1.16 m 떨어진 제어 목표(도크 자세 + 0.25 m)를 기준으로 거르므로 이 서버만 `dock_collision_threshold` 1.3 (기본 서버 1.0).
-    - **M 전방 SICK 필터** (2026-12-15): 브링업이 `/scan` → `front_laser_mask`(LaserScanMaskFilter, `params/laser_ghost_mask_m.yaml`: 빔 205~207 을 NaN) → `/scan_masked`
+    - **M 전방 SICK 필터** (2026-12-15): 브링업이 `/scan` → `front_laser_mask`(라이다 마스크 노드, 아래 "라이다 마스크 구역") → `/scan_masked`
       → `front_laser_filter`(ScanShadowsFilter, `params/laser_shadow_filter_m.yaml`) → `/scan_filtered`. 빔 206 은 아무것도 없는데 앞 7 cm·오른쪽 23 cm 에 늘 0.28 m 점을 내 작업대 앞에서 충돌로 멈췄다.
       local·global costmap·collision_monitor 는 `/scan_filtered`, 작업대 포트 검출(`pocket_scan_topic`)과 관제 지도 라이다(DB `lidar_topic_name`)는 `/scan_masked`, AMCL 은 원본 `/scan` 그대로.
-      box·polygon·footprint 필터는 안에서 lifecycle 노드를 하나 더 만들어 런치 `name=` 이 그것까지 바꿔 같은 이름 노드가 둘이 된다 (관제 노드 상태가 '확인 불가'). 마스크 필터는 노드를 만들지 않는다.
-      센서를 바꾸거나 옮기면 빔 번호가 달라지니 `/scan` 을 다시 보고 고친다.
+      처음에는 laser_filters LaserScanMaskFilter(빔 205~207 NaN, 거리 무관)였고, 같은 날 관리자 구역으로 바꾸면서 M 기본 구역 `params/lidar_masks_default_m.json`(빔 204.5~207.5 · 0.18~0.42 m 의 base_link 사각형)으로 옮겼다.
+      그 빔의 먼 점(진짜 벽)은 이제 남는다. box·polygon·footprint 필터는 안에서 lifecycle 노드를 하나 더 만들어 런치 `name=` 이 그것까지 바꿔 같은 이름 노드가 둘이 된다 (관제 노드 상태가 '확인 불가') — 그래서 쓰지 않는다.
+      센서를 바꾸거나 옮기면 관리자 설정 → 라이다 마스크 구역에서 다시 그린다.
+    - **라이다 마스크 구역** (2026-12-15, `launch/lidar_masks.py` `lidar_mask_node(name, 입력, 출력, model=)`, 노드 tetra_util `tetra_scan_mask`): 관리자가 base_link 다각형으로 그린 구역 안의 점을 NaN 으로 바꿔 다시 낸다.
+      구역은 노드가 뜰 때 `PERSISTENT_DIR/lidar_masks.json`(관제가 씀), 없으면 `params/lidar_masks_default_<model>.json`(M 만), 둘 다 없으면 구역 없음 = 그대로 넘김. 관제는 저장할 때 `regions_json` 을 set_parameters 로 넣는다 (재시작 없음).
+      관제가 이름 끝 `laser_mask` 로 찾으므로 노드 이름은 `<위치>_laser_mask`·`laser_mask`. respawn 켬. 주행·지도가 보던 토픽은 그대로다 (시험 `tetra_bringup/test/test_lidar_mask_wiring.py`):
+      | 모델 | 노드 | 연결 |
+      |---|---|---|
+      | m | front_laser_mask | `/scan` → `/scan_masked` → shadow → `/scan_filtered` (기본 구역 있음) |
+      | h·mh | front_/rear_laser_mask | `/scan_front`·`/scan_rear` → `/scan_*_masked` → shadow → `/scan_filtered_1·2` → 합치기 `/scan_merge` (모든 소비자가 마스크 뒤) |
+      | s | front_laser_mask | `/scan` → `/scan_masked` → shadow(예전 laser_filters 예제 런치와 같은 노드 이름·파라미터) → `/scan_filtered`. costmap·도킹 직선만 마스크 뒤, AMCL·관제 지도(`/scan`)·cygbot 뒤 라이다(`/scan2`)는 그대로 |
+      | sm·edu | laser_mask | pointcloud_to_laserscan(R270) 출력을 `/scan_unmasked` 로 돌리고 마스크가 `/scan` 으로 낸다 (모든 소비자가 마스크 뒤) |
+      SM·S 의 cygbot 뒤 라이다(`/scan2`)·M 의 뒤 Cyglidar 는 아직 넣지 않았다. 시뮬레이션(tetra_lab)도 넣지 않았다.
 20. **조이스틱 종류** (브링업 인자 `joy_profile`, 기본 `logitech`, 2026-12-09): `tetra_bringup/launch/joystick_launch.py`(bringup_common 이 다시 내보냄)의 `joystick_node()` 가
     `logitech` 이면 예전 그대로 `joy_node`, `dualsense`(PS5)면 `game_controller_node` 를 띄운다. 모델 런치 6개는 바퀴 드라이버 파라미터에 `**joy_profile_parameter()` 로 같은 값을 넘긴다
     (드라이버가 joy 노드보다 먼저 나와도 읽히게 LaunchConfiguration 기본값을 준다). 로봇마다 robot.env `TETRA_LAUNCH_ARGS` 에 `joy_profile:=dualsense` 를 넣고 `start_real_robot.sh restart`.

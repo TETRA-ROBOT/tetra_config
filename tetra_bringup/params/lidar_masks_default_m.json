@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "note": "M 기본 라이다 마스크 (로봇별 PERSISTENT_DIR/lidar_masks.json 이 없을 때만, tetra_util/tetra_scan_mask). 실기 M 2026-12-15: 전방 SICK 206 번 빔(-55.34°, 745 빔 0.333° 간격, angle_min -124°)이 아무것도 없는데 매 스캔 0.276~0.300 m 를 잰다 (base_link 로 앞면 약 7 cm 앞·오른쪽 23 cm). costmap 치명 칸으로 남아 작업대 도킹 충돌 검사가 멈췄다. 예전 laser_filters 빔 마스크(205~207)를 같은 빔 범위(204.5~207.5)·거리 0.18~0.42 m 의 base_link 사각형으로 옮겼다 (laser = base_link + 0.1372 m). 그 빔의 먼 점(진짜 벽)은 이제 남긴다. 라이다를 바꾸거나 옮기면 관리자 설정 → 라이다 마스크에서 다시 그린다",
+  "frame": "base_link",
+  "regions": [
+    {
+      "id": "m-front-sick-ghost",
+      "name": "전방 SICK 빔 206 오검출",
+      "enabled": true,
+      "points": [
+        [
+          0.2383,
+          -0.1489
+        ],
+        [
+          0.373,
+          -0.3475
+        ],
+        [
+          0.3791,
+          -0.3434
+        ],
+        [
+          0.2409,
+          -0.1472
+        ]
+      ]
+    }
+  ]
+}
