@@ -94,7 +94,7 @@ local_costmap:
         enabled: True
         observation_sources: scan scan2 virtual_obstacle_source sonar_dl_source sonar_rl_source sonar_rr_source sonar_dr_source
         scan:
-          topic: /scan
+          topic: /scan_filtered  # 그림자 점 필터 (tetra_bringup params/laser_shadow_filter_m.yaml)
           max_obstacle_height: 2.0
           min_obstacle_height: 0.0
           obstacle_max_range: 8.0
@@ -224,7 +224,7 @@ global_costmap:
         enabled: True
         observation_sources: virtual_obstacle_source scan
         scan:
-          topic: /scan
+          topic: /scan_filtered  # 그림자 점 필터 (tetra_bringup params/laser_shadow_filter_m.yaml)
           max_obstacle_height: 2.0
           clearing: True
           marking: True
@@ -461,7 +461,8 @@ collision_monitor:
     observation_sources: ["scan", "scan2", "sonar_rl", "sonar_rr", "sonar_dl", "sonar_dr"]
     scan:
       type: "scan"
-      topic: "scan"
+      # 그림자 점 필터를 거친 전방 SICK (tetra_bringup params/laser_shadow_filter_m.yaml)
+      topic: "/scan_filtered"
       min_height: 0.15
       max_height: 2.0
       enabled: True
@@ -741,7 +742,8 @@ lift_docking_server:
     tetra_lift_load_dock:
       plugin: 'tetra_docking::TetraLiftDock'
       detection_source: "lidar"
-      pocket_scan_topic: "/scan"
+      # 오검출 자리를 지운 전방 SICK (tetra_bringup params/laser_ghost_mask_m.yaml). shadow 필터는 다리 안쪽 면을 지울 수 있어 거치지 않는다
+      pocket_scan_topic: "/scan_masked"
       pocket_frame: "odom"
       pocket_inner_width: 0.58
       pocket_leg_length: 0.59
@@ -794,7 +796,7 @@ lift_docking_server:
     tetra_lift_unload_dock:
       plugin: 'tetra_docking::TetraLiftDock'
       detection_source: "lidar"
-      pocket_scan_topic: "/scan"
+      pocket_scan_topic: "/scan_masked"
       pocket_frame: "odom"
       pocket_inner_width: 0.58
       pocket_leg_length: 0.59
@@ -848,8 +850,9 @@ lift_docking_server:
       transform_tolerance: 0.1
       projection_time: 1.0
       simulation_time_step: 0.1
-      # 다리 사이에서는 costmap 이 다리를 충돌로 본다. 도크 자세에서 insert_depth 0.39 + 앞 0.22 + inscribed 0.22(다리 앞 끝 면의
-      # 팽창이 입구 앞까지 253) + 칸·여유 0.1 안은 검사하지 않고 플러그인의 스캔 여유 검사(pocket_min_side_clearance·entry_margin)가 맡는다
-      # (H 와 같은 방식, 실행 중 못 바꿈). 0.8 이면 로봇 앞이 입구 0.19 m 앞일 때 외곽 모서리가 다리 앞 면 팽창에 닿아 905 로 멈췄다 (실기 M 2026-12-15).
-      # staging(1.2 m)에서 출발한 처음 0.2 m 는 그대로 검사한다
-      dock_collision_threshold: 1.0
+      # 다리 사이에서는 costmap 이 다리를 충돌로 본다. 이 거리는 도크 자세가 아니라 그보다 0.25 m 안쪽인 제어 목표(backward projection)에서 잰다.
+      # 입구 앞 정렬 자리(앞 끝이 입구 0.30 m 앞, pocket_align_distance)에서 제어 목표까지 0.30 + 앞 0.22 + insert_depth 0.39 + 0.25 = 1.16 m 라
+      # 그 안은 검사하지 않고 플러그인의 스캔 여유 검사(pocket_min_side_clearance·entry_margin)와 앞 범퍼가 맡는다 (H 와 같은 방식, 실행 중 못 바꿈).
+      # 0.8 이면 입구 0.19 m 앞에서 외곽 모서리가 다리 앞 면 팽창에 닿아, 1.0 이면 정렬 자리에서 출발한 처음 0.16 m 가 검사에 들어가
+      # 로봇 앞 0.28 m 의 그림자 점 하나로 905 로 멈췄다 (실기 M 2026-12-15). 정렬 자리까지의 주행은 플러그인이 같은 costmap 으로 본다
+      dock_collision_threshold: 1.3

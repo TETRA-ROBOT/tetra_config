@@ -1,0 +1,16 @@
+# M 전방 SICK(/scan_masked → /scan_filtered) 그림자 점 필터. costmap·collision_monitor 장애물 입력에만 쓴다.
+# 다리·모서리를 비스듬히 볼 때 생기는 사이 점(veiling)이 costmap 에 치명 칸으로 남아, 그 방향 빔이 더 멀리 아무것도 맞히지 않으면
+# 지워지지 않았다 (실기 M 2026-12-15: 작업대 입구 앞 정렬 자리에서 로봇 앞 0.28 m 에 점 하나가 남아 도킹 제어기 충돌 검사가 멈춤).
+# H·MH 공용 laser_shadow_filter.yaml 과 달리 세기 필터는 넣지 않는다: 어두운 작업대 다리를 지울 수 있다.
+# neighbors 도 작게(20 → 2) 둔다: 그림자 점 둘레를 넓게 지우면 진짜 모서리도 costmap 에서 빠진다.
+# 위치 추정(AMCL)·ㄷ 자 포트 검출은 원본 /scan 을 그대로 쓴다 (다리 안쪽 면을 비스듬히 봐서 이 필터가 지울 수 있다).
+/**:
+  ros__parameters:
+    filter1:
+      name: shadows
+      type: laser_filters/ScanShadowsFilter
+      params:
+        min_angle: 10.
+        max_angle: 170.
+        neighbors: 2
+        window: 1

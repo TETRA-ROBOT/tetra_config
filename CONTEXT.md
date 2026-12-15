@@ -216,6 +216,12 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       `launch/lift_docking_setup.py` 가 그 블록이 있는 모델에서만 따로 띄운다 (액션 `lift_dock_robot`·`lift_undock_robot`, cmd_vel → cmd_vel_nav2, 자기 lifecycle manager `lifecycle_manager_lift_docking`:
       못 떠도 주행 전체가 멈추지 않게). 관제가 방식이 lidar 인 작업대만 그쪽으로 보낸다(TetraSingleManagement `lift-dock-server.ts`).
       포트 치수는 2026-12-14 사무실 작업대에서 밀어 넣은 자세의 스캔·지도로 잰 값(안쪽 폭 0.58, 다리 0.59 추정)이라 줄자로 다시 재면 고친다. 양옆 여유가 4.5 cm 뿐이라 여유 검사 값을 H 보다 좁혔다.
+      입구 앞 정렬(`pocket_align`) 뒤 제어기 충돌 검사는 정렬 자리에서 1.16 m 떨어진 제어 목표(도크 자세 + 0.25 m)를 기준으로 거르므로 이 서버만 `dock_collision_threshold` 1.3 (기본 서버 1.0).
+    - **M 전방 SICK 필터** (2026-12-15): 브링업이 `/scan` → `front_laser_mask`(LaserScanMaskFilter, `params/laser_ghost_mask_m.yaml`: 빔 205~207 을 NaN) → `/scan_masked`
+      → `front_laser_filter`(ScanShadowsFilter, `params/laser_shadow_filter_m.yaml`) → `/scan_filtered`. 빔 206 은 아무것도 없는데 앞 7 cm·오른쪽 23 cm 에 늘 0.28 m 점을 내 작업대 앞에서 충돌로 멈췄다.
+      local·global costmap·collision_monitor 는 `/scan_filtered`, 작업대 포트 검출(`pocket_scan_topic`)과 관제 지도 라이다(DB `lidar_topic_name`)는 `/scan_masked`, AMCL 은 원본 `/scan` 그대로.
+      box·polygon·footprint 필터는 안에서 lifecycle 노드를 하나 더 만들어 런치 `name=` 이 그것까지 바꿔 같은 이름 노드가 둘이 된다 (관제 노드 상태가 '확인 불가'). 마스크 필터는 노드를 만들지 않는다.
+      센서를 바꾸거나 옮기면 빔 번호가 달라지니 `/scan` 을 다시 보고 고친다.
 20. **조이스틱 종류** (브링업 인자 `joy_profile`, 기본 `logitech`, 2026-12-09): `tetra_bringup/launch/joystick_launch.py`(bringup_common 이 다시 내보냄)의 `joystick_node()` 가
     `logitech` 이면 예전 그대로 `joy_node`, `dualsense`(PS5)면 `game_controller_node` 를 띄운다. 모델 런치 6개는 바퀴 드라이버 파라미터에 `**joy_profile_parameter()` 로 같은 값을 넘긴다
     (드라이버가 joy 노드보다 먼저 나와도 읽히게 LaunchConfiguration 기본값을 준다). 로봇마다 robot.env `TETRA_LAUNCH_ARGS` 에 `joy_profile:=dualsense` 를 넣고 `start_real_robot.sh restart`.

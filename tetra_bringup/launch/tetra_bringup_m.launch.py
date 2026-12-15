@@ -154,6 +154,25 @@ def generate_launch_description():
 		PythonLaunchDescriptionSource(
 			[get_package_share_directory('sick_scan_xd'), '/launch/sick_tim_5xx.launch.py']),
 		),
+
+		# 전방 SICK 오검출 자리 지우기 /scan → /scan_masked (ㄷ 자 포트 검출 입력, params/laser_ghost_mask_m.yaml)
+		Node(
+			package='laser_filters',
+			executable='scan_to_scan_filter_chain',
+			name='front_laser_mask',
+			output='screen',
+			remappings=[('scan', '/scan'), ('scan_filtered', '/scan_masked')],
+			parameters=[os.path.join(get_package_share_directory('tetra_bringup'), 'params', 'laser_ghost_mask_m.yaml')],
+		),
+		# 그 위에 그림자 점 필터 /scan_masked → /scan_filtered (costmap·collision_monitor 입력, params/laser_shadow_filter_m.yaml)
+		Node(
+			package='laser_filters',
+			executable='scan_to_scan_filter_chain',
+			name='front_laser_filter',
+			output='screen',
+			remappings=[('scan', '/scan_masked'), ('scan_filtered', '/scan_filtered')],
+			parameters=[os.path.join(get_package_share_directory('tetra_bringup'), 'params', 'laser_shadow_filter_m.yaml')],
+		),
 		
 		# cygbot 2D lidar
 		IncludeLaunchDescription(
