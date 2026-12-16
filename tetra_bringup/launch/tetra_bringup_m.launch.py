@@ -79,6 +79,9 @@ def generate_launch_description():
             # 컨베이어 리프트를 단 M 만 켠다 (use_conveyor:=true). 켜야 /conveyor_sensor·/conveyor_movement 가 나와
             # 관제의 싣기·내리기가 적재 상태를 안다. 리프트·컨베이어 서비스는 이 값과 상관없이 늘 열려 있다
             {"conveyor_option": ParameterValue(LaunchConfiguration('use_conveyor'), value_type=bool)},
+            # 같은 리프트 보드의 홀 신호 위치(ML)를 /lift_status 로 낸다. 관제가 리프트가 움직이는지·다 멈췄는지를 이것으로 보고
+            # 안 움직이면 명령을 다시 보낸다 (2026-12-16 실기 M: ML 응답 확인, 올린 자리 136. 없으면 10 초만 기다려 리프트가 오르는 중에 나왔다)
+            {"lift_position_option": ParameterValue(LaunchConfiguration('use_conveyor'), value_type=bool)},
             # 예전 M 은 후방 Cyglidar 대신 초음파로 뒤를 본다 (use_ultrasonic:=true use_cyglidar:=false)
             {"ultrasonic_option": ParameterValue(LaunchConfiguration('use_ultrasonic'), value_type=bool)}
         ]
