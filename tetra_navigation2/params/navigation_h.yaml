@@ -636,6 +636,9 @@ docking_server:
       # 들어가는 동안 스캔 점과 외곽 사이 최소 여유 (옆·앞). 모자라면 멈춘다
       pocket_min_side_clearance: 0.03
       pocket_min_front_clearance: 0.05
+      # 다리 사이에서 옆·앞 여유가 모자라면 서서 기다리고, 새 스캔 2 장이 연달아 깨끗하면 이어서 들어간다 (tetra_docking src/lift_pocket_wait.cpp).
+      # 이 시간 안에 안 풀리면 예전처럼 905. 0 이면 바로 905 (실기 M 2026-12-16: 들어가다 점 하나가 잠깐 잡혀 그대로 멈춰 있었다)
+      pocket_blocked_timeout: 10.0
       pocket_lost_timeout: 2.0
       pocket_filter_coef: 0.3
       # 외곽: local_costmap footprint 와 같다 (뒤 안테나 포함 -0.504)
@@ -684,6 +687,9 @@ docking_server:
       pocket_entry_lookahead: 0.03
       pocket_min_side_clearance: 0.03
       pocket_min_front_clearance: 0.05
+      # 다리 사이에서 옆·앞 여유가 모자라면 서서 기다리고, 새 스캔 2 장이 연달아 깨끗하면 이어서 들어간다 (tetra_docking src/lift_pocket_wait.cpp).
+      # 이 시간 안에 안 풀리면 예전처럼 905. 0 이면 바로 905 (실기 M 2026-12-16: 들어가다 점 하나가 잠깐 잡혀 그대로 멈춰 있었다)
+      pocket_blocked_timeout: 10.0
       pocket_lost_timeout: 2.0
       pocket_filter_coef: 0.3
       footprint_front: 0.434
