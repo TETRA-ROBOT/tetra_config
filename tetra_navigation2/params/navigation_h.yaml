@@ -508,7 +508,9 @@ docking_server:
     initial_perception_timeout: 25.0
     # 접점 뒤 범퍼 풀기(tetra_charging_dock contact_backoff_timeout 4 s)가 이 안에서 돈다. 예전 5 s 에 3 s 를 더했다
     wait_charge_timeout: 8.0
-    dock_approach_timeout: 30.0
+    # 범퍼 접촉 작업대는 관제가 도크 자세에서 0.02 m/s 가 되게 감속시켜 staging(1.4 m)에서 닿기까지 30 s 를 넘었다 (실기 2026-12-16: 닿기 약 8 cm 앞에서 시간 초과,
+    # 그 뒤 staging 으로 돌아가는 재시도도 같은 시간에 걸림). 실패할 때만 길어진다
+    dock_approach_timeout: 60.0
     undock_linear_tolerance: 0.05
     undock_angular_tolerance: 0.1
     # 접근 중 태그를 끝내 못 찾으면 staging 으로 물러나 한 번 더 찾는다
@@ -661,7 +663,8 @@ docking_server:
       external_detection_rotation_pitch: 1.57
       external_detection_rotation_roll: 0.0
       external_detection_rotation_yaw: 0.0
-      external_detection_translation_x: -0.72
+      # 작업대 마커(20 cm AR, 안쪽 끝 벽): 마커 면에서 약 0.65 m 앞에서 앞 범퍼가 닿는다(실기 2026-12-16). 범퍼 접촉 창(0.15 m) 안에 들도록 도크 자세를 그보다 3 cm 깊게
+      external_detection_translation_x: -0.62
       external_detection_translation_y: 0.0
       # 카메라 마커 방식의 마지막 구간 (tetra_docking src/lift_marker_guide.cpp, 2026-12-16):
       # 마커는 작업대 안쪽 끝에 있어 들어갈수록 영상보다 커져 일부만 보이거나 놓친다. 로봇–마커 거리가 trust_distance 안이면
@@ -721,7 +724,8 @@ docking_server:
       external_detection_rotation_pitch: 1.57
       external_detection_rotation_roll: 0.0
       external_detection_rotation_yaw: 0.0
-      external_detection_translation_x: -0.72
+      # 작업대 마커(20 cm AR, 안쪽 끝 벽): 마커 면에서 약 0.65 m 앞에서 앞 범퍼가 닿는다(실기 2026-12-16). 범퍼 접촉 창(0.15 m) 안에 들도록 도크 자세를 그보다 3 cm 깊게
+      external_detection_translation_x: -0.62
       external_detection_translation_y: 0.0
       # 카메라 마커 방식의 마지막 구간 (tetra_docking src/lift_marker_guide.cpp, 2026-12-16):
       # 마커는 작업대 안쪽 끝에 있어 들어갈수록 영상보다 커져 일부만 보이거나 놓친다. 로봇–마커 거리가 trust_distance 안이면

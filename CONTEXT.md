@@ -219,8 +219,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       (예전에는 M·H 뿐이라 MH·EDU·S·SM 은 그 위치로 도킹하면 실패했다). 방식은 관제가 위치마다 넣고, 모델마다 다른 값만 YAML 에 둔다:
       | 모델 | 처음 방식 | line_scan_topic | ㄷ 자 포트(pocket_scan_topic) | 마커 → 도크(tag_tf_as_detection, translation_x) | lift_action_mode(적재·내리기) |
       |---|---|---|---|---|---|
-      | h | lidar(포트) | /scan_merge | /scan_merge | 켬, -0.72 (충전 도크 값) | 2 · 0 |
-      H 작업대 도크 둘은 마커 방식의 마지막 구간도 켠다: `marker_trust_distance` 0.9(가까운 마커는 버리고 전에 본 자세)·`marker_center` true(/scan_merge 양옆 여유로 가운데, 최대 0.10 m) (tetra_util CONTEXT, 2026-12-16 실기 확인 전).
+      | h | lidar(포트) | /scan_merge | /scan_merge | 켬, -0.62 (작업대 20 cm AR 마커에서 범퍼가 0.65 m 앞에 닿음, 2026-12-16. 예전 -0.72 = 충전 도크 값) | 2 · 0 |
+      H 작업대 도크 둘은 마커 방식의 마지막 구간도 켠다: `marker_trust_distance` 0.9(가까운 마커는 버리고 전에 본 자세)·`marker_center` true(/scan_merge 양옆 여유로 가운데, 최대 0.10 m) (tetra_util CONTEXT, 2026-12-16). 범퍼 접촉 작업대는 느려서 H `dock_approach_timeout` 을 30 → 60 s 로 늘렸다 (30 s 로는 닿기 8 cm 앞에서 시간 초과).
       H 는 전원 드라이버 `lift_position_option` 을 켜 리프트 위치(ML)를 `/lift_status` 로 낸다(2026-12-16, M·MH 와 같음). 기본 docking_server `dock_collision_threshold` 1.30 은
       제어 목표(도크 자세 + 0.25 m)에서 잰 값이다: 예전 1.05 는 앞면이 포트 안 13 cm 까지 costmap 검사를 받아 다리 칸에 걸려 멈췄다.
       | m | tag | /scan2 (뒤로 도킹) | 기본 서버엔 없음. 전진 서버 `lift_docking_server` 에 /scan (아래) | 끔 (예전 그대로 마커 자세) | 1 · 0 |
