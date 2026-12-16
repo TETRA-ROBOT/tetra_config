@@ -247,6 +247,10 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       | s | front_laser_mask | `/scan` → `/scan_masked` → shadow(예전 laser_filters 예제 런치와 같은 노드 이름·파라미터) → `/scan_filtered`. costmap·도킹 직선만 마스크 뒤, AMCL·관제 지도(`/scan`)·cygbot 뒤 라이다(`/scan2`)는 그대로 |
       | sm·edu | laser_mask | pointcloud_to_laserscan(R270) 출력을 `/scan_unmasked` 로 돌리고 마스크가 `/scan` 으로 낸다 (모든 소비자가 마스크 뒤) |
       SM·S 의 cygbot 뒤 라이다(`/scan2`)·M 의 뒤 Cyglidar 는 아직 넣지 않았다. 시뮬레이션(tetra_lab)도 넣지 않았다.
+      **외톨이 점 지우기** (2026-12-16, tetra_util CONTEXT `tetra_scan_mask`): 같은 노드가 허공에 한두 점만 뜬 점을 지운다. 기본 켬(파일·기본 파일에 값이 없어도)이라
+      런치를 고치지 않고 위 표의 모든 마스크 노드에 들어간다. H·MH·SM·EDU 는 AMCL·도킹 직선까지 모든 소비자가, M·S 는 마스크 뒤 소비자(costmap·작업대 포트·관제 지도)가 받는다.
+      laser_filters `LaserScanSpeckleFilter` 를 쓰지 않은 까닭: 모델마다 필터 체인이 없거나(EDU·SM) 다르고, 실행 중 관리자 화면으로 바꾸려면 노드 파라미터 경로가 필요했고,
+      그 반경(filter_type 1) 검사는 배열 범위를 확인하기 전에 `ranges[j]` 를 읽는다. 위 표에 없는 뒤 라이다(`/scan2`)에는 들어가지 않는다.
 20. **조이스틱 종류** (브링업 인자 `joy_profile`, 기본 `logitech`, 2026-12-09): `tetra_bringup/launch/joystick_launch.py`(bringup_common 이 다시 내보냄)의 `joystick_node()` 가
     `logitech` 이면 예전 그대로 `joy_node`, `dualsense`(PS5)면 `game_controller_node` 를 띄운다. 모델 런치 6개는 바퀴 드라이버 파라미터에 `**joy_profile_parameter()` 로 같은 값을 넘긴다
     (드라이버가 joy 노드보다 먼저 나와도 읽히게 LaunchConfiguration 기본값을 준다). 로봇마다 robot.env `TETRA_LAUNCH_ARGS` 에 `joy_profile:=dualsense` 를 넣고 `start_real_robot.sh restart`.
