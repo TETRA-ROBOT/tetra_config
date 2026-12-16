@@ -648,6 +648,8 @@ docking_server:
       # 도착 판정: 포트 축 깊이가 insert_depth 에서 이 값 안이면 도착
       docking_threshold: 0.02
       # staging = 짐 뜨는 자리에서 1.4 m 뒤 (입구 앞 약 0.45 m 에서 축에 맞춰 곧게 들어간다). 언도킹도 그만큼 곧게 후진해 포트를 빠져나온다
+      # 관제는 작업대 접근 지점을 staging 보다 0.1 m 먼 1.5 m 에 둔다 (TetraSingleManagement dock-approach-plan.ts LIFT_STAGING_M_BY_MODEL, 바꾸면 같이).
+      # 접근 지점이 staging 보다 가까우면 도킹 서버가 Nav2 로 뒤쪽 staging 에 가려고 돌아서 가 2 분 넘게 걸렸다 (실기 H 2026-12-16)
       staging_x_offset: -1.4
       staging_yaw_offset: 0.0
       use_external_detection_pose: false
@@ -696,6 +698,7 @@ docking_server:
       footprint_back: -0.504
       footprint_half_width: 0.434
       docking_threshold: 0.02
+      # 위 tetra_lift_load_dock 과 같게 (관제 접근 지점 1.5 m)
       staging_x_offset: -1.4
       staging_yaw_offset: 0.0
       use_external_detection_pose: false

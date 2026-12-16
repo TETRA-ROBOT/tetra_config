@@ -230,6 +230,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       `launch/lift_docking_setup.py` 가 그 블록이 있는 모델에서만 따로 띄운다 (액션 `lift_dock_robot`·`lift_undock_robot`, cmd_vel → cmd_vel_nav2, 자기 lifecycle manager `lifecycle_manager_lift_docking`:
       못 떠도 주행 전체가 멈추지 않게). 관제가 방식이 lidar 인 작업대만 그쪽으로 보낸다(TetraSingleManagement `lift-dock-server.ts`).
       포트 치수는 2026-12-14 사무실 작업대에서 밀어 넣은 자세의 스캔·지도로 잰 값(안쪽 폭 0.58, 다리 0.59 추정)이라 줄자로 다시 재면 고친다. 양옆 여유가 4.5 cm 뿐이라 여유 검사 값을 H 보다 좁혔다.
+      관제 접근 지점은 staging 1.2 m 보다 0.1 m 먼 1.3 m 이고 이 서버 `dock_prestaging_tolerance` 는 0.15 (예전 0.05, 2026-12-16): 접근 지점에 선 오차로 Nav2 가 staging 에 다시 가지 않게.
+      H 기본 서버의 작업대 staging 1.4 m 도 관제 접근 지점 1.5 m 와 짝이다 (TetraSingleManagement `dock-approach-plan.ts` LIFT_STAGING_M_BY_MODEL).
       입구 앞 정렬(`pocket_align`) 뒤 제어기 충돌 검사는 정렬 자리에서 1.16 m 떨어진 제어 목표(도크 자세 + 0.25 m)를 기준으로 거르므로 이 서버만 `dock_collision_threshold` 1.3 (기본 서버 1.0).
     - **M 전방 SICK 필터** (2026-12-15): 브링업이 `/scan` → `front_laser_mask`(라이다 마스크 노드, 아래 "라이다 마스크 구역") → `/scan_masked`
       → `front_laser_filter`(ScanShadowsFilter, `params/laser_shadow_filter_m.yaml`) → `/scan_filtered`. 빔 206 은 아무것도 없는데 앞 7 cm·오른쪽 23 cm 에 늘 0.28 m 점을 내 작업대 앞에서 충돌로 멈췄다.

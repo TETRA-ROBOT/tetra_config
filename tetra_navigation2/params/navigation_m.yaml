@@ -749,7 +749,9 @@ lift_docking_server:
     base_frame: "base_footprint"
     fixed_frame: "odom"
     dock_backwards: false
-    dock_prestaging_tolerance: 0.05
+    # 관제 접근 지점은 staging(1.2 m)보다 0.1 m 먼 1.3 m 다 (TetraSingleManagement dock-approach-plan.ts). 그 자리에 선 오차(약 ±0.06 m)로
+    # Nav2 가 staging 에 다시 가지 않게 넓혔다 (예전 0.05). 포트 축 맞추기는 어차피 pocket_align 이 스캔으로 한다
+    dock_prestaging_tolerance: 0.15
     dock_plugins: ['tetra_lift_load_dock', 'tetra_lift_unload_dock']
 
     # 2026-12-14 사무실 작업대 실측 (로봇을 밀어 넣은 자세에서 전방 SICK /scan, 지도 0.05 m):
@@ -805,6 +807,7 @@ lift_docking_server:
       bumper_contact_overtravel: 0.05
       bumper_contact_hold: 0.1
       # staging = 짐 뜨는 자리에서 1.2 m 뒤 (앞면이 입구 약 0.6 m 앞). 언도킹도 그만큼 곧게 후진해 다리 사이를 빠져나온다
+      # 관제 FORWARD_LIFT_STAGING_M 과 같게 둔다 (접근 지점은 0.1 m 먼 1.3 m)
       staging_x_offset: -1.2
       staging_yaw_offset: 0.0
       use_external_detection_pose: false
