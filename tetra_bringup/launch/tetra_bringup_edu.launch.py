@@ -143,7 +143,7 @@ def generate_launch_description():
             kanavi_lidar_node,
             pointcloud_to_scan_node,
             # 관리자 라이다 마스크 구역 /scan_unmasked → /scan (주행·AMCL·도킹이 보는 토픽 그대로). 구역이 없으면 그대로 넘긴다
-            lidar_mask_node('laser_mask', '/scan_unmasked', '/scan'),
+            lidar_mask_node('laser_mask', '/scan_unmasked', '/scan', model='edu'),
             # 라이다 도킹 마커(스테이션의 V 자 홈) 검출. 관제 옵션 dock_detection 이 lidar 일 때 AprilTag 대신 쓴다 (params/vdock_edu.yaml)
             lidar_dock_detector_node('vdock_edu.yaml'),
             web_video_server_node(),

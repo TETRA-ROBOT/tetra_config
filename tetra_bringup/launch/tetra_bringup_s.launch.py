@@ -132,7 +132,7 @@ def generate_launch_description():
 		),
 		
 		# 관리자 라이다 마스크 구역 /scan → /scan_masked (lidar_masks.py). 구역이 없으면 그대로 넘긴다
-		lidar_mask_node('front_laser_mask', '/scan', '/scan_masked'),
+		lidar_mask_node('front_laser_mask', '/scan', '/scan_masked', model='s'),
 
 		# laser filter (shadow_filter) /scan_masked → /scan_filtered (costmap 입력). 예전 laser_filters 예제 런치
 		# (examples/shadow_filter_example.launch.py)와 같은 노드 이름·파라미터이고 입력만 마스크 뒤로 바꿨다. AMCL 은 원본 /scan 그대로

@@ -16,13 +16,13 @@ sys.path.insert(0, str(PACKAGE / 'launch'))
 # 모델 → 런치에 있어야 할 lidar_mask_node(...) 호출
 EXPECTED_CALLS = {
     'm': ["lidar_mask_node('front_laser_mask', '/scan', '/scan_masked', model='m')"],
-    'h': ["lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked')",
-          "lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked')"],
-    'mh': ["lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked')",
-           "lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked')"],
-    's': ["lidar_mask_node('front_laser_mask', '/scan', '/scan_masked')"],
-    'sm': ["lidar_mask_node('laser_mask', '/scan_unmasked', '/scan')"],
-    'edu': ["lidar_mask_node('laser_mask', '/scan_unmasked', '/scan')"],
+    'h': ["lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked', model='h')",
+          "lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked', model='h')"],
+    'mh': ["lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked', model='mh')",
+           "lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked', model='mh')"],
+    's': ["lidar_mask_node('front_laser_mask', '/scan', '/scan_masked', model='s')"],
+    'sm': ["lidar_mask_node('laser_mask', '/scan_unmasked', '/scan', model='sm')"],
+    'edu': ["lidar_mask_node('laser_mask', '/scan_unmasked', '/scan', model='edu')"],
 }
 
 
@@ -72,3 +72,19 @@ def test_mask_node_reads_the_persistent_file(monkeypatch: pytest.MonkeyPatch, tm
     lidar_masks = pytest.importorskip('lidar_masks')
     monkeypatch.setenv('PERSISTENT_DIR', str(tmp_path))
     assert lidar_masks.lidar_masks_file_path() == os.path.join(str(tmp_path), 'lidar_masks.json')
+
+
+@pytest.mark.parametrize('model', sorted(EXPECTED_CALLS))
+def test_mask_node_gets_the_model_footprint(monkeypatch: pytest.MonkeyPatch, model: str) -> None:
+    # 몸체 안 점(라이다가 제 몸·모서리를 스친 점)을 지우려고 내비게이션 YAML 의 local_costmap 외곽을 넘긴다 (tetra_scan_mask footprint.py)
+    lidar_masks = pytest.importorskip('lidar_masks')
+    shares = {'tetra_navigation2': str(PACKAGE.parent / 'tetra_navigation2'), 'tetra_bringup': str(PACKAGE)}
+    monkeypatch.setattr(lidar_masks, 'get_package_share_directory', lambda name: shares[name])
+    footprint = json.loads(lidar_masks.model_footprint(model))
+    assert len(footprint) >= 3 and all(len(point) == 2 for point in footprint)
+
+
+def test_unknown_model_has_no_footprint(monkeypatch: pytest.MonkeyPatch) -> None:
+    lidar_masks = pytest.importorskip('lidar_masks')
+    monkeypatch.setattr(lidar_masks, 'get_package_share_directory', lambda name: str(PACKAGE.parent / 'tetra_navigation2'))
+    assert lidar_masks.model_footprint('nope') == ''

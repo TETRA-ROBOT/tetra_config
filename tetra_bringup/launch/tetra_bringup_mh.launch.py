@@ -277,8 +277,8 @@ def generate_launch_description():
     front_lidar = sick_lidar('front', '/scan_front')
     rear_lidar = sick_lidar('rear', '/scan_rear')
     # 관리자 라이다 마스크 구역(lidar_masks.py) → 그림자 점 필터 → 합치기. 구역이 없으면 그대로 넘긴다
-    front_mask = lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked')
-    rear_mask = lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked')
+    front_mask = lidar_mask_node('front_laser_mask', '/scan_front', '/scan_front_masked', model='mh')
+    rear_mask = lidar_mask_node('rear_laser_mask', '/scan_rear', '/scan_rear_masked', model='mh')
     front_filter = shadow_filter('front', '/scan_front_masked', '/scan_filtered_1')
     rear_filter = shadow_filter('rear', '/scan_rear_masked', '/scan_filtered_2')
 

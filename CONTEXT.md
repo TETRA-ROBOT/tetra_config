@@ -246,6 +246,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       | h·mh | front_/rear_laser_mask | `/scan_front`·`/scan_rear` → `/scan_*_masked` → shadow → `/scan_filtered_1·2` → 합치기 `/scan_merge` (모든 소비자가 마스크 뒤) |
       | s | front_laser_mask | `/scan` → `/scan_masked` → shadow(예전 laser_filters 예제 런치와 같은 노드 이름·파라미터) → `/scan_filtered`. costmap·도킹 직선만 마스크 뒤, AMCL·관제 지도(`/scan`)·cygbot 뒤 라이다(`/scan2`)는 그대로 |
       | sm·edu | laser_mask | pointcloud_to_laserscan(R270) 출력을 `/scan_unmasked` 로 돌리고 마스크가 `/scan` 으로 낸다 (모든 소비자가 마스크 뒤) |
+      **로봇 외곽 안 지우기** (2026-12-16): 모든 런치가 `model=` 을 넘기고 `lidar_masks.py` `model_footprint(model)` 이 `tetra_navigation2/params/navigation_<model>.yaml` local_costmap `footprint` 를
+      노드 파라미터 `footprint` 로 넘긴다 (외곽 안 점 = 라이다가 제 몸을 스친 점, M 작업대 도킹이 이 점으로 실패). footprint 를 바꾸면 브링업을 다시 띄워야 마스크에도 들어간다.
       SM·S 의 cygbot 뒤 라이다(`/scan2`)·M 의 뒤 Cyglidar 는 아직 넣지 않았다. 시뮬레이션(tetra_lab)도 넣지 않았다.
       **외톨이 점 지우기** (2026-12-16, tetra_util CONTEXT `tetra_scan_mask`): 같은 노드가 허공에 한두 점만 뜬 점을 지운다. 기본 켬(파일·기본 파일에 값이 없어도)이라
       런치를 고치지 않고 위 표의 모든 마스크 노드에 들어간다. H·MH·SM·EDU 는 AMCL·도킹 직선까지 모든 소비자가, M·S 는 마스크 뒤 소비자(costmap·작업대 포트·관제 지도)가 받는다.

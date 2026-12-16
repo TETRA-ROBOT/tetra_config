@@ -182,7 +182,7 @@ def generate_launch_description():
             kanavi_lidar_node,
             pointcloud_to_scan_node,
             # 관리자 라이다 마스크 구역 /scan_unmasked → /scan (주행·AMCL·도킹이 보는 토픽 그대로). 구역이 없으면 그대로 넘긴다
-            lidar_mask_node('laser_mask', '/scan_unmasked', '/scan'),
+            lidar_mask_node('laser_mask', '/scan_unmasked', '/scan', model='sm'),
             line_extraction_node,
 
             # 충전 도킹은 전방 RealSense 컬러 영상의 AprilTag(36h11, 0.1 m)로 한다 (navigation_sm.yaml docking_server).
