@@ -80,6 +80,9 @@ def generate_launch_description():
             # H 리프트의 적재 센서(비었음·걸쳐 있음·다 실림)는 전원 보드의 컨베이어 센서(CP)로 읽는다 (예전 tetra_h_interface 와 같음).
             # 꺼 두면 /conveyor_sensor 가 나오지 않아 관제의 싣기·내리기와 태스크 LOAD·UNLOAD 가 적재 상태를 모른다
             {"conveyor_option": True},
+            # 리프트 홀 신호 위치(ML)를 /lift_status 로 낸다 (M 과 같음). 관제가 리프트가 움직이는지·다 멈췄는지를 보고 안 움직이면 CN 을 다시 보낸다.
+            # 예전에는 꺼져 있어 10 초만 기다려 작업대 도킹을 리프트가 덜 올라간 채 시작했다 (실기 H 2026-12-16, ML 응답 확인: 671)
+            {"lift_position_option": True},
             {"ultrasonic_option": False}
         ]
     )

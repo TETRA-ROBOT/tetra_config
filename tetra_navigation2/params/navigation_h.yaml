@@ -733,6 +733,9 @@ docking_server:
       # 도크 자세 이 거리 안에서는 costmap 충돌 검사를 하지 않는다. 충전기는 0.45 m 면 됐지만(MH 와 같음), 리프트 포트는
       # 로봇이 다리 사이로 들어가 다리가 inflation 안에 들어오므로 입구를 넘는 순간(로봇 중심이 짐 뜨는 자리에서
       # pocket_insert_depth + footprint_front 앞)부터 빼야 한다: 0.50 + 0.434 + 여유 0.1.
+      # 이 거리는 도크 자세가 아니라 제어 목표(도크 자세보다 0.25 m 깊은 자리, Jazzy backward projection)에서 잰다 → 1.03 + 0.25 ≈ 1.30.
+      # 예전 1.05 는 0.25 를 빠뜨려 앞면이 포트 안 13 cm 까지 costmap 검사를 받았고, 다리 여유가 한쪽 6.6 cm(칸 5 cm)라
+      # 조금 비껴 들어가면 'Collision detected' 로 멈췄다 (실기 H 2026-12-16 15:13, 재시도까지 905). M lift_docking_server 1.3 과 같은 이유.
       # 그 안은 플러그인의 스캔 여유 검사(포트)·범퍼 정지(충전기)가 맡는다. Jazzy 는 실행 중 이 값을 못 바꿔 도크 종류마다 따로 둘 수 없다.
-      # pocket_insert_depth 를 바꾸면 이 값도 같이 맞춘다
-      dock_collision_threshold: 1.05
+      # 충전기는 staging(0.4 m)부터 이미 이 범위 안이라 바뀌는 것이 없다. pocket_insert_depth 를 바꾸면 이 값도 같이 맞춘다
+      dock_collision_threshold: 1.30

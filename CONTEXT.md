@@ -220,6 +220,8 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       | 모델 | 처음 방식 | line_scan_topic | ㄷ 자 포트(pocket_scan_topic) | 마커 → 도크(tag_tf_as_detection, translation_x) | lift_action_mode(적재·내리기) |
       |---|---|---|---|---|---|
       | h | lidar(포트) | /scan_merge | /scan_merge | 켬, -0.72 (충전 도크 값) | 2 · 0 |
+      H 는 전원 드라이버 `lift_position_option` 을 켜 리프트 위치(ML)를 `/lift_status` 로 낸다(2026-12-16, M·MH 와 같음). 기본 docking_server `dock_collision_threshold` 1.30 은
+      제어 목표(도크 자세 + 0.25 m)에서 잰 값이다: 예전 1.05 는 앞면이 포트 안 13 cm 까지 costmap 검사를 받아 다리 칸에 걸려 멈췄다.
       | m | tag | /scan2 (뒤로 도킹) | 기본 서버엔 없음. 전진 서버 `lift_docking_server` 에 /scan (아래) | 끔 (예전 그대로 마커 자세) | 1 · 0 |
       | mh | tag | /scan_merge | 없음: 리프트가 허리 | 켬, -0.645 | -1 (보내지 않음) |
       | edu·sm | tag | /scan | 없음: 적재 리프트 없음 | 켬, -0.34 | -1 |
