@@ -663,6 +663,17 @@ docking_server:
       external_detection_rotation_yaw: 0.0
       external_detection_translation_x: -0.72
       external_detection_translation_y: 0.0
+      # 카메라 마커 방식의 마지막 구간 (tetra_docking src/lift_marker_guide.cpp, 2026-12-16):
+      # 마커는 작업대 안쪽 끝에 있어 들어갈수록 영상보다 커져 일부만 보이거나 놓친다. 로봇–마커 거리가 trust_distance 안이면
+      # 새 검출을 버리고 그 전에 본 도크 자세로 간다 (H 작업대 20 cm AR 마커: 도크 자리에서 base–마커 약 0.55 m, 카메라–마커 약 0.15 m).
+      # marker_center 면 다리·벽 사이에서 스캔(pocket_scan_topic)으로 양옆 여유를 재 같아지게 도크 자세를 옆으로 옮긴다 (최대 max_shift)
+      marker_trust_distance: 0.9
+      marker_center: true
+      marker_center_side_reach: 0.35
+      marker_center_distance: 1.2
+      marker_center_max_shift: 0.10
+      marker_center_filter_coef: 0.3
+      marker_center_max_yaw: 0.26
       # 보드 CN 코드(conveyor_auto_move_cmd): H 리프트는 2 가 최대 높이, 0 이 원점
       lift_action_mode: 2
 
@@ -712,6 +723,17 @@ docking_server:
       external_detection_rotation_yaw: 0.0
       external_detection_translation_x: -0.72
       external_detection_translation_y: 0.0
+      # 카메라 마커 방식의 마지막 구간 (tetra_docking src/lift_marker_guide.cpp, 2026-12-16):
+      # 마커는 작업대 안쪽 끝에 있어 들어갈수록 영상보다 커져 일부만 보이거나 놓친다. 로봇–마커 거리가 trust_distance 안이면
+      # 새 검출을 버리고 그 전에 본 도크 자세로 간다 (H 작업대 20 cm AR 마커: 도크 자리에서 base–마커 약 0.55 m, 카메라–마커 약 0.15 m).
+      # marker_center 면 다리·벽 사이에서 스캔(pocket_scan_topic)으로 양옆 여유를 재 같아지게 도크 자세를 옆으로 옮긴다 (최대 max_shift)
+      marker_trust_distance: 0.9
+      marker_center: true
+      marker_center_side_reach: 0.35
+      marker_center_distance: 1.2
+      marker_center_max_shift: 0.10
+      marker_center_filter_coef: 0.3
+      marker_center_max_yaw: 0.26
       lift_action_mode: 0
 
     controller:
