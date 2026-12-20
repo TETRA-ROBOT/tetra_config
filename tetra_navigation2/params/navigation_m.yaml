@@ -777,12 +777,16 @@ lift_docking_server:
       # 양옆 여유가 4.5 cm 뿐이라 H 값(0.03)이면 조금만 비껴도 멈춘다
       pocket_entry_margin: 0.01
       pocket_entry_lookahead: 0.03
-      pocket_min_side_clearance: 0.01
+      # 다리 사이에서 잰 옆 여유는 실제보다 작게 나온다: 설계상 양옆 4.5 cm(합 9 cm)인데 멈출 때 잰 합은 평균 3.1 cm (실기 M 2026-12-15~18, 230 회).
+      # 다리 안쪽 면을 비스듬히 보는 빔이 짧게 돌아오기 때문이라 1 cm 를 두면 점 하나에 서고, 로봇이 서 있으면 그 점이 그대로라
+      # 풀리지 않아 실패했다 (적재 도킹 5 회, 조그로 빼서 다시 넣으면 성공). 잰 값이 외곽에 닿을 때만 선다 (실제 약 3 cm 여유)
+      pocket_min_side_clearance: 0.0
       # 앞면이 안쪽 끝 벽에 닿아야 도착이라(범퍼 접촉) 앞 여유 검사는 벽을 지나 5 cm 까지 허용한다
       pocket_min_front_clearance: -0.05
       # 다리 사이에서 옆·앞 여유가 모자라면 서서 기다리고, 새 스캔 2 장이 연달아 깨끗하면 이어서 들어간다 (tetra_docking src/lift_pocket_wait.cpp).
       # 이 시간 안에 안 풀리면 예전처럼 905. 0 이면 바로 905 (실기 M 2026-12-16: 들어가다 점 하나가 잠깐 잡혀 그대로 멈춰 있었다)
-      pocket_blocked_timeout: 10.0
+      # 10 s 에서 늘림: 풀린 멈춤 중 7 s 넘게 기다린 것이 있었다 (2026-12-18). dock_approach_timeout 60 s 안에 든다
+      pocket_blocked_timeout: 20.0
       pocket_lost_timeout: 2.0
       pocket_filter_coef: 0.3
       # 들어가기 전에 스캔으로 잰 포트 축 위, 앞 끝이 입구 0.30 m 앞인 자리로 먼저 곧게 선다 (tetra_docking src/lift_pocket_align.cpp).
@@ -830,11 +834,13 @@ lift_docking_server:
       pocket_max_yaw_change: 0.35
       pocket_entry_margin: 0.01
       pocket_entry_lookahead: 0.03
-      pocket_min_side_clearance: 0.01
+      # 위 tetra_lift_load_dock 설명과 같다
+      pocket_min_side_clearance: 0.0
       pocket_min_front_clearance: -0.05
       # 다리 사이에서 옆·앞 여유가 모자라면 서서 기다리고, 새 스캔 2 장이 연달아 깨끗하면 이어서 들어간다 (tetra_docking src/lift_pocket_wait.cpp).
       # 이 시간 안에 안 풀리면 예전처럼 905. 0 이면 바로 905 (실기 M 2026-12-16: 들어가다 점 하나가 잠깐 잡혀 그대로 멈춰 있었다)
-      pocket_blocked_timeout: 10.0
+      # 10 s 에서 늘림: 풀린 멈춤 중 7 s 넘게 기다린 것이 있었다 (2026-12-18). dock_approach_timeout 60 s 안에 든다
+      pocket_blocked_timeout: 20.0
       pocket_lost_timeout: 2.0
       pocket_filter_coef: 0.3
       # 입구 앞 정렬 (위 tetra_lift_load_dock 과 같은 값)
