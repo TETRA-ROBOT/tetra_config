@@ -178,6 +178,13 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
       RealSense 는 시야 87°·4 m 라 넓은 곳에서 혼자서는 스캔 맞춤이 약해 2D 스캔을 같이 넣었다. `publish_frame_projected_to_2d` 로 map→odom 에 기울기를 싣지 않는다.
       2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.
       녹화 20 초(정지 상태)로 네 센서를 모두 받고 서브맵을 만드는 것까지 확인했다. 실제 매핑 품질은 실기로 아직 보지 않았다.
+    - **Cartographer 2D 상태 불러와 이어 그리기·녹화로 지도 만들기** (2026-12-21, TetraSingleManagement AGENTS "이어서 맵핑"·"녹화로 지도 만들기"):
+      `cartographer_mapping.launch.py` 인자 `load_state_filename:=<.pbstream>`(cartographer_node `-load_state_filename -load_frozen_state`: 예전 궤적을 얼려 처음부터 `/map` 에 보임)과
+      `initial_pose:=x,y,yaw`(pbstream 좌표). 둘 다 있으면 `scripts/start_trajectory_at_pose.py` 가 `/start_trajectory` 로 새 궤적을 그 자세에서 시작한다(초기 자세는 참조 궤적의 마지막 노드 기준이라 `/trajectory_query` 로 그 자세를 읽어 상대 자세로 바꿈).
+      저장은 관제가 `/write_state`(cartographer_ros_msgs/WriteState)로 `.pbstream` 을 쓴다. 도메인 94 합성 녹화로 확인(불러오자마자 예전 지도, 새 궤적이 얼린 지도에 맞춰짐). 실기 아직.
+      `scripts/offline_mapping.py --bag <dir> --out <prefix> --scan-topic --odom-topic`: 녹화(mcap)의 토픽 이름을 lua 가 기대하는 이름으로 바꿔 다시 쓰고(`cartographer_offline_node` 는 remap 을 무시함)
+      `config/tetra_lds_2d_offline.lua`(tetra_lds_2d + 루프 닫기 후보·탐색 범위·최종 최적화 반복을 늘림)로 돌린 뒤 `cartographer_pbstream_to_ros_map` 로 PGM·YAML 을 만든다. 진행은 stdout 한 줄 JSON(stage·progress·error).
+      벽 칸이 20 개 미만이면(서 있기만 한 녹화) 실패로 끝낸다. 관제는 ROS_DOMAIN_ID 211·로컬호스트로 띄운다(오프라인 노드도 /map·/tf 를 냄).
     - LIO-SAM(`tetra_lio_sam`): 리복스 전용. 관제는 리복스 점구름이 있을 때만 고르게 한다.
     - RTAB-Map 위치추정(`mapping:=false`)은 `tetra_3d_navigation.launch.py` 로 Nav2 를 띄우며 `robot_model:=`(관제가 넘김 → robot.env TETRA_ROBOT_MODEL → s)의
       `navigation_<model>.yaml` 을 쓴다 (예전에는 모델과 상관없이 S 값). RViz 는 `rviz:=true` 일 때만. 모델별 `tetra_3d_navigation_{mh,s,sm}.launch.py` 는 지웠다.

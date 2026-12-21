@@ -18,7 +18,7 @@ install(
 )
 # 확률 지도 → 빈 곳·벽·모름 (cartographer_mapping.launch.py)
 install(
-  PROGRAMS scripts/trinary_map_relay.py
+  PROGRAMS scripts/trinary_map_relay.py scripts/start_trajectory_at_pose.py scripts/offline_mapping.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
