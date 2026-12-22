@@ -41,8 +41,11 @@ controller_server:
     general_goal_checker:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      xy_goal_tolerance: 0.05 #0.25
-      yaw_goal_tolerance: 0.0174533 #0.25
+      # 5 cm 면 RPP 가 허용 경계(4~5 cm)에 서고, 재계획(setPlan)마다 stateful 고정이 풀려 목표 방향 180° 회전과 경로 방향 회전을
+      # 번갈아 골라 접근 지점에서 돌기만 했다 (Gazebo 2026-12-22, 접근 지점이 진행 방향과 반대인 M 후진 도킹). H·EDU·SM 과 같은 10 cm
+      xy_goal_tolerance: 0.10 #0.05 #0.25
+      # 1° 는 제자리 회전이 멈추지 못하고 돌기를 되풀이했다 (Gazebo 2026-12-22). H·MH 와 같은 1.57°
+      yaw_goal_tolerance: 0.0274533 #0.0174533 #0.25
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
       approach_velocity_scaling_dist: 1.0
@@ -55,7 +58,8 @@ controller_server:
       max_allowed_time_to_collision_up_to_carrot: 1.0
       max_angular_vel: 1.0 #1.2  # Allow sufficient angular velocity for tight turns
       # 예전 키 max_anguler_accel 은 오타라 RPP 가 읽지 않고 기본값 3.2 를 썼다
-      max_angular_accel: 3.0
+      # velocity_smoother 각가감속(1.5)보다 크면 RPP 가 기대한 만큼 못 서서 목표 각을 지나친다 (Gazebo 2026-12-22)
+      max_angular_accel: 1.5
       max_lookahead_dist: 1.5
       min_lookahead_dist: 0.9
       max_robot_pose_search_dist: 10.0
@@ -730,6 +734,8 @@ docking_server:
       simulation_time_step: 0.1
       # 제어 목표는 도크 자세보다 0.25 m 깊다 (Jazzy docking_server backward_projection). 0.45 면 도크 앞 0.2 m 만 빠져
       # 접점 0.24 m 전에 충전기 몸체를 충돌로 보고 멈췄다 (2026-11-10 실기).
+      # Jazzy 1.3.10 은 후진 도킹이면 이 목표를 거꾸로 로봇 쪽 0.25 m 에 둔다. 플러그인이 jazzy_backward_fix 로 0.5 m 깊게 넘겨 상쇄한다
+      # (tetra_util backward_projection.hpp, Gazebo 2026-12-22: 보정 전 도크 0.25 m 앞에서 멈춤). 위 11-10 멈춤도 이것이었을 수 있다
       # 0.75 면 staging(0.7 m) 출발점은 제어 목표에서 0.95 m 라 검사에 들어가, 옆벽 0.27 m 인 도크 자리에서 초음파가 발자국
       # 바로 옆에 남긴 옛 표시 하나로 출발하자마자 905 로 멈췄다 (2026-11-19 실기). staging 부터 도크까지(0.95 m)를 빼고,
       # 이 구간은 0.1 m/s 이하 후진 + 뒤 범퍼 정지(bumper_mask 8)로 막는다. 도킹 cmd_vel 은 collision_monitor 를 거치지 않는다
