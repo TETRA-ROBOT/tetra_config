@@ -349,8 +349,8 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    # 선속도 상한 1.0 m/s (2026-12-22): collision_monitor 정지 다각형이 1.0 m/s 까지만 맞게 잡혀 있다. 관제도 같은 값으로 자르지만
-    # (TetraSingleManagement linear-speed.ts) 관제 없이 띄우거나 어떤 제어기를 골라도 여기서 막히게 둔다. 실기 M 1.5 m/s 는 목표 앞에서 섰다
+    # 선속도 상한 1.0 m/s 로 뜬다 (2026-12-22, 실제 제동을 확인한 공식 최고 속도). 관제 없이 띄우거나 어떤 제어기를 골라도 여기서 막힌다.
+    # 관제가 Nav2 준비·선속도 변경 때 x 칸의 상한(시험 상한이면 최대 2.0)·가감속을 선속도에 맞춰 바꾼다 (TetraSingleManagement drive-profile.ts, 가감속 값을 바꾸면 거기 표도)
     max_velocity: [1.0, 0.0, 2.0]
     min_velocity: [-1.0, 0.0, -2.0]
     # 다른 모델은 0.3 / 3.3 으로 바꿨는데 S 만 3.5 m/s² 로 남아 OPEN_LOOP 로 급가속·급정지가 그대로 나갔다

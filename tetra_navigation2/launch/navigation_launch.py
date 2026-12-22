@@ -35,6 +35,7 @@ from nav2_common.launch import RewrittenYaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from drop_detection_setup import resolve_drop_detection  # noqa: E402
 from lift_docking_setup import resolve_lift_docking  # noqa: E402
+from speed_polygons_setup import resolve_speed_polygons  # noqa: E402
 
 
 # 관리자 설정 → 주행 설정에서 고른 경로 추적 제어기·전역 경로 계획기 (관제 API 가 controller:=, planner:= 로 넘긴다).
@@ -177,6 +178,8 @@ def generate_launch_description():
     reverse_params = algorithm_params('reverse')
     # 턱·낭떠러지 감지 (drop_detection_setup.py). collision_monitor 의 drop_cloud 소스만 켠다
     drop_params = algorithm_params('drop')
+    # 속도별 정지 다각형 (speed_polygons_setup.py). 모델 YAML 의 forward_fast 를 속도 칸으로 나눈다
+    speed_polygon_params = algorithm_params('speed_polygons')
 
     stdout_linebuf_envvar = SetEnvironmentVariable(
         'RCUTILS_LOGGING_BUFFERED_STREAM', '1'
@@ -342,7 +345,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params, drop_params],
+                parameters=[configured_params, drop_params, speed_polygon_params],
                 arguments=['--ros-args', '--log-level', log_level],
                 remappings=remappings,
             ),
@@ -431,7 +434,7 @@ def generate_launch_description():
                         package='nav2_collision_monitor',
                         plugin='nav2_collision_monitor::CollisionMonitor',
                         name='collision_monitor',
-                        parameters=[configured_params, drop_params],
+                        parameters=[configured_params, drop_params, speed_polygon_params],
                         remappings=remappings,
                     ),
                     ComposableNode(
@@ -483,6 +486,10 @@ def generate_launch_description():
         args=[os.path.join(bringup_dir, 'params', 'reverse_driving'), os.path.join(bringup_dir, 'behavior_trees')],
     ))
     ld.add_action(OpaqueFunction(function=resolve_drop_detection, args=[os.path.join(bringup_dir, 'params')]))
+    ld.add_action(OpaqueFunction(
+        function=resolve_speed_polygons,
+        args=[os.path.join(bringup_dir, 'params', 'algorithms', 'none.yaml')],
+    ))
     # 작업대 전진 도킹 서버 (lift_docking_setup.py, 모델 YAML 에 lift_docking_server 가 있을 때만)
     ld.add_action(OpaqueFunction(function=resolve_lift_docking, args=[configured_params, remappings]))
     # Add the actions to launch all of the navigation nodes

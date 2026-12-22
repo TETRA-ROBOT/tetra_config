@@ -151,10 +151,18 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     바꾸지 않아 BT·경로 지정 주행·관제의 속도 넣기가 그대로다. 모델 런치(`tetra_navigation_<model>.launch.py`)는 인자를 그대로 넘긴다.
     관제의 관리자 설정 → 주행 설정이 고르고 Nav2 를 다시 띄운다 (TetraSingleManagement AGENTS "주행 설정"). 파일마다 독립 configure 로 확인했다(MPPI 는 local_costmap 이 있어야 configure 된다).
     파일을 더하면 `params/algorithms/README.md` 와 관제 `lib/robot/nav-algorithms.ts` 목록을 같이 고친다. TEB 는 Jazzy 패키지가 없어 파일을 두지 않았다.
-    **선속도 상한과 앞을 보는 거리** (2026-12-22): 모든 모델 velocity_smoother `max_velocity[0]` 은 1.0 m/s(뒤로 -1.0, EDU 는 0)다. collision_monitor 정지 다각형이
-    1.0 m/s(정지거리 0.60 m)까지만 맞게 잡혀 있어서이고, 관제도 같은 값으로 자른다(TetraSingleManagement `lib/robot/services/linear-speed.ts`). 덧씌운 제어기가 무엇이든 여기서 막힌다.
+    **선속도 상한과 앞을 보는 거리** (2026-12-22): 모든 모델 velocity_smoother `max_velocity[0]` 은 YAML 에서 1.0 m/s(뒤로 -1.0, EDU 는 0)로 뜬다(관제 없이 띄울 때의 상한).
+    관제가 Nav2 준비·선속도 변경 때 그 모델의 상한(공식 최고 속도, 관리자 시험 상한을 켜면 최대 2.0)과 선속도에 맞춘 가감속(0.5 m/s 까지 YAML 값, 2.0 m/s 에서 60 %)으로
+    `max_velocity[0]`·`max_accel[0]`·`max_decel[0]` 과 RPP `approach_velocity_scaling_dist`·`max_lookahead_dist` 를 바꾼다 (TetraSingleManagement `drive-profile.ts`. YAML 가감속을 바꾸면 거기 표도).
     RPP(모델 YAML·`controller_rpp.yaml`)는 `use_velocity_scaled_lookahead_dist: true`, `lookahead_time: 1.2`, `min_lookahead_dist` = 예전 고정 `lookahead_dist`(M 0.9, 나머지 0.8)라
-    느린 주행은 예전과 같고 빠를수록 멀리 본다(1.0 m/s → 1.2 m, 최대 1.5). 실기 M 1.5 m/s 시험(고정 0.9 m)에서 정지 다각형에 막혀 목표 앞에 섰다. 정지 다각형을 늘리지 않고 상한을 올리지 않는다.
+    느린 주행은 예전과 같고 빠를수록 멀리 본다. 실기 M 1.5 m/s 시험(고정 0.9 m)에서 정지 다각형에 막혀 목표 앞에 섰다.
+    **속도별 정지 다각형** (`launch/speed_polygons_setup.py`, navigation_launch.py 가 collision_monitor 에 덧씌움): 모델 YAML 의 정지(stop) velocity_polygon 의 `forward_fast`(0.45~2.0 m/s 한 칸, 1.0 m/s 크기)를
+    0.45·0.6·0.8·1.0·1.25·1.5·1.75·2.0 칸으로 나눈다. 앞 끝 = forward_fast 앞 끝 − 정지거리(1.0) + 정지거리(칸 위 속도), 정지거리(v) = 0.263·v + v²/3 (반응 0.238 + 0.025 s, 바퀴 정지 램프 1.5 m/s²).
+    1.0 m/s 칸은 예전 forward_fast 와 1 cm 안으로 같고, 0.45~1.0 m/s 는 예전보다 짧아(목표 앞 설비에 덜 걸림) 1.0 m/s 넘으면 길어진다(M 2.0 m/s 앞 2.19 m). 뒤 끝·폭·회전 범위는 그대로.
+    맨 위가 1.5 인 감속 다각형(M·S translation_forward_high, H 둘)은 2.0 까지 늘린다. YAML 은 고치지 않았다: 런치가 `/tmp/tetra_speed_polygons_<yaml>_<pid>.yaml` 을 만들어 덧씌우고 무엇을 바꿨는지 로그에 찍는다.
+    관제의 앞 여유 감속(TetraSingleManagement `lib/robot/clearance/`)이 같은 정지거리 식을 쓴다. 식을 바꾸면 두 곳을 같이 고친다.
+    시험 `python3 -m pytest tetra_bringup/test/test_speed_polygons.py` (식이 M creep·slow 를 재현, 칸이 빈틈없이 2.0 까지, 1.0 칸 = forward_fast). 도메인 94 단독 collision_monitor 로 M 덧씌운 값이 configure 되는 것까지 확인했다.
+    **1.0 m/s 넘는 속도는 실기에서 돌려 보지 않았다**: 관제 시험 상한으로 넓은 곳에서 제동 거리·짐 흔들림을 보고 관제의 모델 공식 값을 올린다.
 16. **3D 매핑 엔진** (2026-12-01, 관제 관리자 설정 → 서비스 `slam_engine_3d`, TetraSingleManagement AGENTS "3D 매핑 엔진"):
     - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다.
       노드 값은 `launch/rtabmap_settings.py`(순수 함수 `SENSOR_PROFILES`·`core_arguments`·`node_parameters`, 시험 `python3 -m pytest tetra_rtabmap/test`)에 있다.
