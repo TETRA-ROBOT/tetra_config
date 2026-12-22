@@ -151,6 +151,10 @@ TETRA 로봇의 런치(Launch) 파일, 센서 융합(EKF), 2D/3D SLAM, 그리고
     바꾸지 않아 BT·경로 지정 주행·관제의 속도 넣기가 그대로다. 모델 런치(`tetra_navigation_<model>.launch.py`)는 인자를 그대로 넘긴다.
     관제의 관리자 설정 → 주행 설정이 고르고 Nav2 를 다시 띄운다 (TetraSingleManagement AGENTS "주행 설정"). 파일마다 독립 configure 로 확인했다(MPPI 는 local_costmap 이 있어야 configure 된다).
     파일을 더하면 `params/algorithms/README.md` 와 관제 `lib/robot/nav-algorithms.ts` 목록을 같이 고친다. TEB 는 Jazzy 패키지가 없어 파일을 두지 않았다.
+    **선속도 상한과 앞을 보는 거리** (2026-12-22): 모든 모델 velocity_smoother `max_velocity[0]` 은 1.0 m/s(뒤로 -1.0, EDU 는 0)다. collision_monitor 정지 다각형이
+    1.0 m/s(정지거리 0.60 m)까지만 맞게 잡혀 있어서이고, 관제도 같은 값으로 자른다(TetraSingleManagement `lib/robot/services/linear-speed.ts`). 덧씌운 제어기가 무엇이든 여기서 막힌다.
+    RPP(모델 YAML·`controller_rpp.yaml`)는 `use_velocity_scaled_lookahead_dist: true`, `lookahead_time: 1.2`, `min_lookahead_dist` = 예전 고정 `lookahead_dist`(M 0.9, 나머지 0.8)라
+    느린 주행은 예전과 같고 빠를수록 멀리 본다(1.0 m/s → 1.2 m, 최대 1.5). 실기 M 1.5 m/s 시험(고정 0.9 m)에서 정지 다각형에 막혀 목표 앞에 섰다. 정지 다각형을 늘리지 않고 상한을 올리지 않는다.
 16. **3D 매핑 엔진** (2026-12-01, 관제 관리자 설정 → 서비스 `slam_engine_3d`, TetraSingleManagement AGENTS "3D 매핑 엔진"):
     - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다.
       노드 값은 `launch/rtabmap_settings.py`(순수 함수 `SENSOR_PROFILES`·`core_arguments`·`node_parameters`, 시험 `python3 -m pytest tetra_rtabmap/test`)에 있다.

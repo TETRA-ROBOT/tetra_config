@@ -431,8 +431,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [2.0, 0.0, 2.0]
-    min_velocity: [-2.0, 0.0, -2.0]
+    # 선속도 상한 1.0 m/s (2026-12-22): collision_monitor 정지 다각형이 1.0 m/s 까지만 맞게 잡혀 있다. 관제도 같은 값으로 자르지만
+    # (TetraSingleManagement linear-speed.ts) 관제 없이 띄우거나 어떤 제어기를 골라도 여기서 막히게 둔다. 실기 M 1.5 m/s 는 목표 앞에서 섰다
+    max_velocity: [1.0, 0.0, 2.0]
+    min_velocity: [-1.0, 0.0, -2.0]
     max_accel: [0.3, 0.0, 3.3] # [3.5, 0.0, 3.5]
     max_decel: [-0.3, 0.0, -3.3] # [-3.5, 0.0, -3.5]
     odom_topic: "/odometry/filtered"

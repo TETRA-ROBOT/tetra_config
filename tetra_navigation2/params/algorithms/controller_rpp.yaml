@@ -9,11 +9,11 @@ controller_server:
       desired_linear_vel: 0.4
       inflation_cost_scaling_factor: 1.75
       lookahead_dist: 0.8
-      lookahead_time: 1.0
+      lookahead_time: 1.2
       max_allowed_time_to_collision_up_to_carrot: 1.0
       max_angular_accel: 3.3
       max_lookahead_dist: 1.5
-      min_lookahead_dist: 0.5
+      min_lookahead_dist: 0.8
       max_robot_pose_search_dist: 10.0
       min_approach_linear_velocity: 0.05
       regulated_linear_scaling_min_radius: 1.0
@@ -26,4 +26,6 @@ controller_server:
       use_interpolation: true
       use_regulated_linear_velocity_scaling: true
       use_rotate_to_heading: true
-      use_velocity_scaled_lookahead_dist: false
+      # 앞을 보는 거리를 속도에 맞춘다 (2026-12-22): 속도 × lookahead_time 을 min~max 로 자른다. min 을 예전 고정값 0.8 m 로 두어
+      # 느린 주행(약 0.67 m/s 아래)은 예전과 같고, 빠를수록 멀리 봐 흔들림·경로 넘김을 줄인다 (1.0 m/s → 1.2 m). 실기 M 1.5 m/s 에서 고정 0.9 m 였다
+      use_velocity_scaled_lookahead_dist: true

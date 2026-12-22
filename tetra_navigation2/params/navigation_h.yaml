@@ -57,12 +57,12 @@ controller_server:
       desired_linear_vel: 0.8
       inflation_cost_scaling_factor: 1.75 #3.0
       lookahead_dist: 0.8  # Adjust to balance between responsiveness and smoothness
-      lookahead_time: 1.0 #1.2  # Dynamic lookahead adjustment based on speed
+      lookahead_time: 1.2
       max_allowed_time_to_collision_up_to_carrot: 1.0
       max_angular_vel: 0.8 #1.0  # Allow sufficient angular velocity for tight turns
       max_angular_accel: 3.3
       max_lookahead_dist: 1.5
-      min_lookahead_dist: 0.5  # Large enough for the robot to navigate tight turns smoothly
+      min_lookahead_dist: 0.8
       max_robot_pose_search_dist: 10.0
       min_approach_linear_velocity: 0.05 #0.0
       regulated_linear_scaling_min_radius: 1.0
@@ -75,7 +75,9 @@ controller_server:
       use_interpolation: true #false
       use_regulated_linear_velocity_scaling: true  # Slow down near obstacles
       use_rotate_to_heading: true
-      use_velocity_scaled_lookahead_dist: false #false
+      # 앞을 보는 거리를 속도에 맞춘다 (2026-12-22): 속도 × lookahead_time 을 min~max 로 자른다. min 을 예전 고정값 0.8 m 로 두어
+      # 느린 주행(약 0.67 m/s 아래)은 예전과 같고, 빠를수록 멀리 봐 흔들림·경로 넘김을 줄인다 (1.0 m/s → 1.2 m). 실기 M 1.5 m/s 에서 고정 0.9 m 였다
+      use_velocity_scaled_lookahead_dist: true
 
 local_costmap:
   local_costmap:
@@ -352,8 +354,10 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: False
     feedback: "OPEN_LOOP"
-    max_velocity: [2.0, 0.0, 2.0]
-    min_velocity: [-2.0, 0.0, -2.0]
+    # 선속도 상한 1.0 m/s (2026-12-22): collision_monitor 정지 다각형이 1.0 m/s 까지만 맞게 잡혀 있다. 관제도 같은 값으로 자르지만
+    # (TetraSingleManagement linear-speed.ts) 관제 없이 띄우거나 어떤 제어기를 골라도 여기서 막히게 둔다. 실기 M 1.5 m/s 는 목표 앞에서 섰다
+    max_velocity: [1.0, 0.0, 2.0]
+    min_velocity: [-1.0, 0.0, -2.0]
     max_accel: [0.3, 0.0, 3.3] # [3.5, 0.0, 3.5]
     max_decel: [-0.3, 0.0, -3.3] # [-3.5, 0.0, -3.5]
     odom_topic: "/odometry/filtered"

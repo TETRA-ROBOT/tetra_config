@@ -67,10 +67,12 @@ controller_server:
 
       # Lookahead Distance Configuration
       lookahead_dist: 0.8  # Adjust to balance between responsiveness and smoothness
-      min_lookahead_dist: 0.5  # Large enough for the robot to navigate tight turns smoothly
+      min_lookahead_dist: 0.8
       max_lookahead_dist: 1.5
-      lookahead_time: 1.0   # Dynamic lookahead adjustment based on speed
-      use_velocity_scaled_lookahead_dist: false
+      lookahead_time: 1.2
+      # 앞을 보는 거리를 속도에 맞춘다 (2026-12-22): 속도 × lookahead_time 을 min~max 로 자른다. min 을 예전 고정값 0.8 m 로 두어
+      # 느린 주행(약 0.67 m/s 아래)은 예전과 같고, 빠를수록 멀리 봐 흔들림·경로 넘김을 줄인다 (1.0 m/s → 1.2 m). 실기 M 1.5 m/s 에서 고정 0.9 m 였다
+      use_velocity_scaled_lookahead_dist: true
 
       # Rotate to Heading Configuration (Rotate in place before tracking path)
       # EDU 는 후방 센서가 없어 후진하면 안 된다. 경로가 뒤쪽이면 후진 대신 제자리 회전으로 방향을 맞춘다
@@ -324,7 +326,9 @@ velocity_smoother:
     odom_duration: 0.1
 
     # Velocity Limits [x, y, theta]
-    max_velocity: [2.0, 0.0, 2.0]
+    # 선속도 상한 1.0 m/s (2026-12-22): collision_monitor 정지 다각형이 1.0 m/s 까지만 맞게 잡혀 있다. 관제도 같은 값으로 자르지만
+    # (TetraSingleManagement linear-speed.ts) 관제 없이 띄우거나 어떤 제어기를 골라도 여기서 막히게 둔다. 실기 M 1.5 m/s 는 목표 앞에서 섰다
+    max_velocity: [1.0, 0.0, 2.0]
     # EDU 는 후방 센서가 없어 후진하면 안 된다. 컨트롤러·behavior_server 가 음수 x 를 내도 여기서 0 으로 잘라 마지막 방어선으로 둔다
     # (회전은 양방향 그대로 허용. docking_server 는 이 노드를 거치지 않는다)
     min_velocity: [0.0, 0.0, -2.0]
