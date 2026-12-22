@@ -697,6 +697,10 @@ docking_server:
       marker_wall_max_diff: 0.26
       # 서서 잰 다리 두 개의 안쪽 면 가운데에 좌우를 맞춘다 (마커 + 영점은 가운데보다 9 cm 왼쪽이라 왼쪽 다리를 밀었다, 2026-12-22)
       marker_pocket_center: true
+      # 고정한 도크 자세 앞 0.40 m 부터 목표를 로봇 옆 위치로 옮겨 0.15 m 안에서는 곧게 들어간다 (2026-12-22 15:49: 옆 0.5 cm 오차를
+      # graceful 제어기가 범퍼 바로 앞에서 몇 도 꺾음으로 바꿔 삐딱하게 섰다. 충전 도크 heading_priority 와 같은 식)
+      marker_heading_priority_near: 0.15
+      marker_heading_priority_far: 0.40
       # 축에서 옆 허용: 기본 0.02 는 M(양옆 4.5 cm) 값. H 는 양옆 6.6 cm 라 절반 남짓인 3 cm 면 들어간다
       # (실기 2026-12-22 12:39: 2.1~2.7 cm 로 세 번 걸러져 실패. 원인은 tetra_docking 정렬 중 제어기 명령이 겹친 것이라 고쳤지만 여유를 둔다)
       pocket_align_accept_lateral: 0.03
@@ -779,6 +783,10 @@ docking_server:
       marker_wall_max_diff: 0.26
       # 서서 잰 다리 두 개의 안쪽 면 가운데에 좌우를 맞춘다 (마커 + 영점은 가운데보다 9 cm 왼쪽이라 왼쪽 다리를 밀었다, 2026-12-22)
       marker_pocket_center: true
+      # 고정한 도크 자세 앞 0.40 m 부터 목표를 로봇 옆 위치로 옮겨 0.15 m 안에서는 곧게 들어간다 (2026-12-22 15:49: 옆 0.5 cm 오차를
+      # graceful 제어기가 범퍼 바로 앞에서 몇 도 꺾음으로 바꿔 삐딱하게 섰다. 충전 도크 heading_priority 와 같은 식)
+      marker_heading_priority_near: 0.15
+      marker_heading_priority_far: 0.40
       # 축에서 옆 허용: 기본 0.02 는 M(양옆 4.5 cm) 값. H 는 양옆 6.6 cm 라 절반 남짓인 3 cm 면 들어간다
       # (실기 2026-12-22 12:39: 2.1~2.7 cm 로 세 번 걸러져 실패. 원인은 tetra_docking 정렬 중 제어기 명령이 겹친 것이라 고쳤지만 여유를 둔다)
       pocket_align_accept_lateral: 0.03
