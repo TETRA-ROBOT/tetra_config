@@ -525,8 +525,11 @@ docking_server:
     # 태그 탐색(+-20도 왕복, 약 28초)이 끝날 만큼 기다린다
     # 태그 staging 직접 주행(tetra_charging_dock tag_staging_direct_timeout 20 s)도 이 루프 안에서 돈다. 예전 35 s 에 그만큼 더했다
     initial_perception_timeout: 55.0
-    wait_charge_timeout: 5.0
-    dock_approach_timeout: 30.0
+    # 5 s 에서 늘림 (H·MH 와 같은 값): 접점이 붙었다 끊기면 플러그인이 이 안에서 3 cm 를 천천히 더 들어간다 (contact_reseat, 약 2 s).
+    # 실기 2026-12-17~22: 첫 접점 뒤 5 s 안에 충전이 안 잡혀 실패했고, 재시도에서 접점이 붙으면 약 4 s 뒤 충전이 시작됐다
+    wait_charge_timeout: 8.0
+    # 30 s 에서 늘림: 계속 진입 중 마커를 놓치면 서서 다시 보고(1.5 s, 3 번까지) 약 0.04 m/s 로 천천히 들어간다
+    dock_approach_timeout: 45.0
     undock_linear_tolerance: 0.05
     undock_angular_tolerance: 0.1
     # 재시도 때 Jazzy 는 항상 전진으로 staging 을 찾아가, 목표가 옆·뒤면 제자리에서 70~95도 돌았다 (좁은 도크 자리에서 위험)
