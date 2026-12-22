@@ -622,7 +622,8 @@ docking_server:
       bumper_mask: 1
       bumper_as_contact: false
       bumper_contact_window: 0.15
-      bumper_contact_overtravel: 0.05
+      # 마커 깊이가 도킹마다 몇 cm 달라(2026-12-22: 15:49 도크 자세 1.3 cm 앞에서 눌림, 16:47 같은 자리를 5 cm 지나도 안 눌림) 뒤 벽까지 더 민다
+      bumper_contact_overtravel: 0.15
       bumper_contact_hold: 0.1
       detection_source: "lidar"
       pocket_scan_topic: "/scan_merge"
@@ -718,7 +719,8 @@ docking_server:
       bumper_mask: 1
       bumper_as_contact: false
       bumper_contact_window: 0.15
-      bumper_contact_overtravel: 0.05
+      # 마커 깊이가 도킹마다 몇 cm 달라(2026-12-22: 15:49 도크 자세 1.3 cm 앞에서 눌림, 16:47 같은 자리를 5 cm 지나도 안 눌림) 뒤 벽까지 더 민다
+      bumper_contact_overtravel: 0.15
       bumper_contact_hold: 0.1
       detection_source: "lidar"
       pocket_scan_topic: "/scan_merge"
