@@ -45,7 +45,7 @@
 14. **태그 staging 직접 주행** (`tag_staging_direct`, 2026-12-01): `params/navigation_{m,mh,edu,sm,h}.yaml` 의 `tetra_charging_dock` 은 태그가 보이면
     staging 까지 Nav2(NavigateToPose, map·AMCL) 대신 플러그인이 odom 으로 직접 몬다 (tetra_util `tetra_docking/src/direct_staging.cpp`).
     이 주행은 도킹 서버의 초기 인식 루프 안에서 돌아서 `initial_perception_timeout` 을 예전 값 + `tag_staging_direct_timeout`(20 s)으로 늘렸다
-    (M 35 → 55, 나머지 5 → 25). 그래서 태그가 처음부터 안 보여 Nav2 로 staging 에 간 경우에도 태그 탐색이 예전보다 오래(최대 이 시간) 돈다.
+    (M 35 → 55, 나머지 5 → 25). 2026-12-25 에 MH·SM·S 45, EDU 50 으로 더 늘렸다: 좌우 탐색 한 바퀴(서서 보기 포함 약 29~46 s)가 25 s 안에 끝나지 않았다. 그래서 태그가 처음부터 안 보여 Nav2 로 staging 에 간 경우에도 태그 탐색이 예전보다 오래(최대 이 시간) 돈다.
     끄려면 `tag_staging_direct: false` 와 예전 `initial_perception_timeout` 으로 되돌린다.
 15. **주행 알고리즘 고르기** (`controller:=`·`planner:=`, 2026-12-01): `tetra_navigation2/launch/navigation_launch.py` 가 런치 인자로 받은 id 의
     `params/algorithms/controller_<id>.yaml`·`planner_<id>.yaml` 을 모델 YAML 위에 controller_server·planner_server 파라미터로 덧씌운다 (`_resolve_algorithm_params`).
