@@ -237,6 +237,7 @@ ros2 launch tetra_rtabmap tetra_rtabmap.launch.py mapping:=true db_name:=office3
 | `/odometry/filtered` + TF `odom→base_footprint` | `nav_msgs/Odometry` | `ekf_filter_node` | Cartographer 도 이 값을 odom 으로 받음 |
 | TF `map→odom` | TF | `amcl` (주행) / SLAM (매핑) | |
 | `/footprint` | 로봇 위치 | `robot_pose_publisher` | 웹 관제가 로봇 위치로 씀 |
+| `/footprint_stamped` | 로봇 위치와 좌표계(`header.frame_id` = `map` 또는 `odom`) | `robot_pose_publisher` | 웹 관제가 지도 위치일 때만 마지막 위치로 저장 |
 | `/cmd_vel_nav2` | `geometry_msgs/Twist` | `collision_monitor`, `docking_server` | `tetra_wheel_driver` 가 받음 |
 | `/Global_virtual_wall`, `/Local_virtual_wall` | `sensor_msgs/PointCloud2` | 웹 관제 API | costmap 가상벽 레이어 (별도 virtual_wall 노드 없음) |
 | `/costmap_filter_info`, `/zone_filter_mask` | costmap filter | 웹 관제 API | PENALTY 구간 (global costmap `zone_keepout_filter`) |
