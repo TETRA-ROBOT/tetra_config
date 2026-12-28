@@ -34,9 +34,12 @@ controller_server:
     controller_plugins: ["FollowPath"]
     use_realtime_priority: false
     # Progress checker parameters
+    # 제자리 회전도 진행으로 친다 (EDU 와 같음). SimpleProgressChecker 는 10초에 0.6 m 이동만 진행으로 봐서, 위치 앞에서 방향을
+    # 맞추느라 도는 동안 'Failed to make progress' 로 끊기고 복구 회전을 되풀이했다 (실기 M 2026-12-28 p6 에서 두 번)
     progress_checker:
-      plugin: "nav2_controller::SimpleProgressChecker"
+      plugin: "nav2_controller::PoseProgressChecker"
       required_movement_radius: 0.6 #1.0
+      required_movement_angle: 0.5
       movement_time_allowance: 10.0
     general_goal_checker:
       stateful: True
@@ -535,7 +538,8 @@ docking_server:
     initial_perception_timeout: 55.0
     # 5 s 에서 늘림 (H·MH 와 같은 값): 접점이 붙었다 끊기면 플러그인이 이 안에서 3 cm 를 천천히 더 들어간다 (contact_reseat, 약 2 s).
     # 실기 2026-12-17~22: 첫 접점 뒤 5 s 안에 충전이 안 잡혀 실패했고, 재시도에서 접점이 붙으면 약 4 s 뒤 충전이 시작됐다
-    wait_charge_timeout: 8.0
+    # 8 s 에서 늘림: 접점이 contact_hold_time(4 s) 동안 이어져야 성공이라, 그 사이 끊겨 다시 앉히고(약 2 s) 처음부터 세는 시간까지 든다
+    wait_charge_timeout: 12.0
     # 30 s 에서 늘림: 계속 진입 중 마커를 놓치면 서서 다시 보고(1.5 s, 3 번까지) 약 0.04 m/s 로 천천히 들어간다
     dock_approach_timeout: 45.0
     undock_linear_tolerance: 0.05
@@ -606,6 +610,9 @@ docking_server:
       docking_status_topic: "docking_status"
       contact_status_val: 2
       charge_requires_contact: true
+      # 접점이 이 시간(s) 동안 이어져야 도킹 성공이다. 접점 가장자리에 걸쳐 서면 성공 뒤 곧 끊겨 충전하지 않은 채 서 있었다
+      # (실기 M 2026-12-28 12:13). wait_charge_timeout 보다 짧아야 한다 (tetra_util tetra_docking/src/contact_hold.cpp)
+      contact_hold_time: 4.0
       blind_approach_distance: 0.25
       blind_approach_timeout: 8.0
       # 비스듬히 접근하다 태그를 놓치면 이 거리 안에서는 마지막 태그 위치 쪽으로 몰아 다시 찾는다 (후면 카메라 화각 +-20 도로 좁음: 다시 찾는 거리를 줄임 (탐색은 이미 켜져 있음))
