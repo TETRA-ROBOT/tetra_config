@@ -68,5 +68,6 @@
       `bumper_as_contact` false(관제가 도킹 위치마다 넣음)·`bumper_contact_window` 0.15·`_overtravel` 0.05·`_hold` 0.1.
     - `tetra_lift_load_dock`·`tetra_lift_unload_dock`: `bumper_topic` "bumper_data"·`bumper_mask`(1, M 은 뒤로 들어가 8)와 같은 bumper_contact_* 값. 예전에는 작업대 도크에 범퍼가 없었다.
     - H·MH `wait_charge_timeout` 5 → 8 s: 범퍼 풀기(최대 4 s)가 waitForCharge 안에서 돈다.
-    - M 만 `contact_hold_time` 4.0·`wait_charge_timeout` 12.0, 제자리 회전도 진행으로 세는 PoseProgressChecker (2026-12-28): 접점이 4 s 이어져야 도킹 성공이고, 그 사이 끊겨 다시 앉히는 시간까지 든다. 다른 모델은 실기로 확인한 뒤 켠다(적지 않으면 0 = 예전처럼 바로 성공).
+    - 제자리 회전도 진행으로 세는 PoseProgressChecker (0.5 rad): EDU·M·H·MH. M 은 실기로 확인했고(2026-12-28) H·MH 는 아직이다. S·SM 은 예전 SimpleProgressChecker.
+    - M 만 `contact_hold_time` 4.0·`wait_charge_timeout` 12.0 (2026-12-28): 접점이 4 s 이어져야 도킹 성공이고, 그 사이 끊겨 다시 앉히는 시간까지 든다. 다른 모델은 실기로 확인한 뒤 켠다(적지 않으면 0 = 예전처럼 바로 성공).
     - S·SM 은 YAML 에 범퍼가 없어(bumper_topic 없음) 범퍼 접촉을 켜는 요청을 플러그인이 거부한다.

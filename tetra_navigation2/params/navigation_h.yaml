@@ -40,9 +40,12 @@ controller_server:
     use_realtime_priority: false
     odom_topic: /odometry/filtered
     # Progress checker parameters
+    # 제자리 회전도 진행으로 친다 (M·EDU 와 같음). SimpleProgressChecker 는 도착해 방향을 맞추느라 도는 동안을 멈춘 것으로 봐
+    # 'Failed to make progress' 로 끊을 수 있다 (M 실기 2026-12-28 에서 고친 것과 같은 설정. H 실기는 아직)
     progress_checker:
-      plugin: "nav2_controller::SimpleProgressChecker"
+      plugin: "nav2_controller::PoseProgressChecker"
       required_movement_radius: 0.3 #0.6 #1.0
+      required_movement_angle: 0.5
       movement_time_allowance: 10.0
     general_goal_checker:
       stateful: True
