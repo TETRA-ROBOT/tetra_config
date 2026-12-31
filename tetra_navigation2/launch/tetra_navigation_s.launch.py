@@ -75,6 +75,8 @@ def generate_launch_description():
                 'use_sim_time': LaunchConfiguration('use_sim_time'),
                 'params_file': navigation_params_path,
                 'map': map_file_path,
+                # 2D 지도(AMCL) 주행: 장애물도 2D 라이다(SICK·CygLiDAR)만 본다. 리복스 STVL 층은 3D 주행에서만
+                'obstacle_3d': 'false',
         }.items()
     )
 

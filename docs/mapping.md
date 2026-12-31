@@ -8,7 +8,11 @@
     - RTAB-Map(`tetra_rtabmap.launch.py`): 인자 `sensor:=livox|realsense`(기본 livox = 예전 값)로 ICP 복셀·대응 거리, 격자 거리, 바닥 높이를 센서에 맞춘다.
       노드 값은 `launch/rtabmap_settings.py`(순수 함수 `SENSOR_PROFILES`·`core_arguments`·`node_parameters`, 시험 `python3 -m pytest tetra_rtabmap/test`)에 있다.
       RealSense 는 바닥 0.05 m(리복스 값 0.5 m 면 낮은 장애물이 바닥이 된다), 격자 3 m(깊이는 4 m 에서 끊기지만 3 m 밖 바닥 점이 ±0.12 m 로 흩어져 낮은 장애물로 찍혔다. ICP 는 4 m 전부 씀).
-      관제는 RealSense 가 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+      관제는 리복스가 나오면 `sensor:=livox`, 리복스 없이 RealSense 만 나오면 `sensor:=realsense lidar_topic:=/camera1/depth/color/points` 로 띄운다.
+      **리복스 값 (2026-12-21 S 창고 15x13 m 녹화 재생, 바퀴 40.8 m, 충전기 출발·도킹 종료)**: 예전 값(10 Hz·3D 격자·LocalRadius 1 m·Icp/MaxTranslation 0.5)은 갱신 평균 2.6 s·CPU 112 %·1.9 GB,
+      루프·근접 검출 0 번이라 도킹 자리가 1.34 m·-18° 어긋났다. 리복스 프로필이 공통값을 덮어써(`arguments`·`parameters`) 1 Hz·2D 격자(장애물 높이 1.0 m, 바닥은 법선 분할)·근접 검출 반경 5 m·
+      NeighborLinkRefining·Icp/MaxTranslation 2 m 를 쓴다 → 근접 루프 28 번, 도킹 자리 0.015 m·-0.2°, 갱신 0.37 s·CPU 50 %·0.43 GB. 높이 1.0 m 는 천장 보·덕트(1.5~2.0 m)가 지도에 띠로 찍혀서,
+      법선 분할은 S 의 MID-360 이 조금 기울어 먼 바닥이 -0.4~+0.25 m 로 떠서다. 재생은 바퀴 `/odom` 토픽 기준이었다(지금 런치는 EKF TF). 실기 웹 관제 매핑·위치 추정은 아직이다.
       **2026-12-15 "RealSense 3D 맵핑이 지도도 안 보이고 잘 안 그려짐" (M 녹화 44 초 재생, 도메인 77, TF·지도 토픽을 따로 써서 다른 시험과 섞이지 않게)**:
       ① `Mem/LaserScanNormalK` 20 → 0. 20 이면 노드마다 저장 점구름에 법선이 붙어(XYZ+법선, OpenCV type 53) RTAB-Map 0.23 OctoMap(`Grid/3D`+`Grid/RayTracing`)이
       'local occupancy grids are not 3d' 로 지역 격자를 모두 버린다 → `/map` 이 한 번도 안 나오고 `/rtabmap/get_map` 도 0x0 (화면에 지도 없음, 저장 실패). 0 이면 바로 /map·get_map 이 나온다.
@@ -27,6 +31,11 @@
       관제가 RTAB-Map 을 띄우기 전에 2D Nav2·SLAM 런치를, 2D 로 돌아갈 때 RTAB-Map 을 내린다 (TetraSingleManagement `services/map-odom-sources.ts`). 손으로 띄울 때도 둘을 같이 두지 않는다.
       `point_cloud_assembler` 는 `tetra_rtabmap.launch.py` 에서 뺐다 (2026-12-08): 입력 `/cloud` 를 아무도 내지 않아 쓰는 곳이 없었고, 2026-12-07 14:07 에 abort 로 죽어 apport 창이 키오스크를 가렸다.
       손으로 쓰는 `tetra_rtabmap_mapping.launch.py` 의 assembler 는 그대로다 (거기서는 lidar_topic 을 받아 rtabmap 이 assembled_cloud 를 쓴다).
+      **`use_sick:=true`** (2026-12-22, 관제 옵션 `rtabmap_use_sick`, `sensor:=livox` 일 때만, `sick_scan_topic` 기본 `/scan_filtered`): `sick_fusion_nodes()` 가 tetra_util `tetra_sick_fusion` 을 붙인다.
+      rtabmap 입력은 리복스 + SICK 점(`/livox_sick/points`, cloud_merge), rtabmap 의 `map`·`/rtabmap/get_map` 은 `/rtabmap/grid_livox`·`/rtabmap/get_map_livox` 로 바꾸고
+      `grid_merge` 가 그 격자와 SICK 격자(매핑: `tetra_grid_mapper` → `/sick_grid`, 위치 추정: 저장한 `<db_name>.yaml`)를 칸마다 합쳐 예전 이름으로 낸다.
+      까닭: SICK 점을 rtabmap 구름에 넣기만 해서는 격자가 거의 그대로였다(rtabmap 격자 광선이 지움). 오프라인 재생(S 창고 녹화, Cartographer 지도 기준):
+      SICK 벽을 잡은 비율 리복스만 42 % → 합침 74 %, SICK 벽이 빈칸으로 그려진 비율 41 % → 15 %, 출발·도착 차이 0.9 cm, CPU 비슷.
     - Cartographer 3D(`cartographer_3d_mapping.launch.py` + `config/tetra_realsense_3d.lua`): RealSense 점구름 + `/imu/data`(tracking_frame imu_link) + EKF 오도메트리 + 2D 스캔(H·MH `/scan_merge`).
       RealSense 는 시야 87°·4 m 라 넓은 곳에서 혼자서는 스캔 맞춤이 약해 2D 스캔을 같이 넣었다. `publish_frame_projected_to_2d` 로 map→odom 에 기울기를 싣지 않는다.
       2D `/map` 은 cartographer_occupancy_grid_node 가 아니라 `tetra_grid_mapper`(tetra_util)가 낸다: 3D 서브맵 그림은 점유 복셀만 있어 빈 곳이 '모름'으로 남는다.

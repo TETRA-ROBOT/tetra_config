@@ -23,6 +23,10 @@
    SM·EDU 는 같은 차체(메시 x -0.350~0.142, y ±0.230)라 footprint·정지 다각형이 같다 (2026-12-02, 예전 S 복사값은 뒤 3.2 cm·좌우 1.5 cm 작았다).
    velocity_polygon 의 속도 구간은 빈틈없이 덮는다: 덮지 않는 속도에서는 직전 다각형이 남고 "Velocity is not covered" 경고가 난다. SM 은 뒤 센서가 없어 MPPI `vx_min: 0.0`.
    모든 모델 YAML 에 `docking_server` 섹션이 있어야 한다 (navigation_launch.py 가 늘 띄움. 없으면 Nav2 전체가 활성화되지 않는다. S 는 2026-12-02 에 SM 구성으로 넣음, 도크 기하는 S 실기에서 다시 잰다).
+   **S `dock_collision_threshold` 0.45 → 0.70** (2026-12-29 창고 롱런): SM 값 0.45 는 제어 목표(도크 자세 + 0.25 m)에서 재므로 로봇이 도크 0.2 m 앞까지 costmap 충돌 검사를 받는다.
+   도킹이 도크 0.17~0.35 m 앞에서 'Collision detected'(오류 905)로 실패해 올렸지만, 실제 원인은 충전기 바로 앞에 그린 가상벽이었다(벽을 옮긴 뒤 사라짐). 이후 롱런은 모두 0.70 으로 돌렸다.
+   **S 2D 지도 주행은 지역 costmap 에서 3D 점구름 층(STVL: 리복스)을 뺀다** (2026-12-31, `tetra_navigation_s.launch.py` → `navigation_launch.py obstacle_3d:=false`, 임시 덮어쓰기 파일).
+   3D 지도(RTAB-Map, `tetra_3d_navigation`)는 기본값 true 로 SICK·CygLiDAR·리복스를 같이 본다. 리복스는 0.504 m 에서 아래 7° 까지만 봐 1 m 앞 0.38 m 아래 물체를 못 보므로 3D 도 2D 라이다를 뺄 수 없다.
    가상벽(virtual_obstacle_source)은 모든 모델에서 `clearing: False` 다 (map 원점에서 광선을 그어 라이다 장애물을 지웠다). 벽을 지우면 관제가 costmap 을 비운다.
    **가상벽은 모든 모델(시뮬레이션 navigation_sim.yaml 포함)에서 라이다와 다른 레이어 `virtual_wall_layer`(ObstacleLayer, footprint_clearing_enabled False)에 있다** (2026-12-15, 예전에는 EDU 만).
    같은 obstacle_layer 에 있으면 라이다 광선(clearing)이 지나가며 벽 칸을 지워, 라이다로 비어 보이는 곳에 그린 벽 위로 전역 경로가 났다.

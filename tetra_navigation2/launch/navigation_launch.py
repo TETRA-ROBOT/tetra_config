@@ -15,6 +15,8 @@
 import os
 import sys
 
+import tempfile
+
 import yaml
 from ament_index_python.packages import get_package_share_directory
 
@@ -36,6 +38,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from drop_detection_setup import resolve_drop_detection  # noqa: E402
 from lift_docking_setup import resolve_lift_docking  # noqa: E402
 from speed_polygons_setup import resolve_speed_polygons  # noqa: E402
+
+# lifecycle bond 심장박동을 이만큼 못 받으면 Nav2 전체를 내렸다 다시 올린다 (Jazzy 기본 4 s).
+# 부하가 높을 때(load 20 넘음) behavior_server 가 4 s 동안 답하지 못해 작업 시작 순간 Nav2 가 통째로 리셋됐다
+# (실기 S 2026-12-30 13:14: 언도킹 거절 → 충전기 위에서 출발 실패). 진짜 죽은 노드는 조금 늦게 알아챌 뿐이다
+NAV2_BOND_TIMEOUT_S = 10.0
 
 
 # 관리자 설정 → 주행 설정에서 고른 경로 추적 제어기·전역 경로 계획기 (관제 API 가 controller:=, planner:= 로 넘긴다).
@@ -113,6 +120,34 @@ def _resolve_reverse_params(context, reverse_dir: str, bt_dir: str):
     return [SetLaunchConfiguration('reverse_params_file', chosen)]
 
 
+# 2D 지도(AMCL) 주행은 2D 라이다만 장애물로 본다 (실기 S 2026-12-31: 2D 롱런이 리복스 STVL 층을 같이 써서 비교가 섞였다).
+# obstacle_3d:=false 면 지역 costmap plugins 에서 3D 점구름 층(STVL)을 뺀 덮어쓰기 파일을 만든다.
+# 3D 주행(tetra_3d_navigation, RTAB-Map)은 기본값 true 로 그대로 쓴다. 새 파일 없이 동작하게 임시 파일로 만든다
+_POINT_CLOUD_LAYER_PLUGINS = ('spatio_temporal_voxel_layer',)
+
+
+def _resolve_obstacle_params(context, algorithms_dir: str):
+    """obstacle_params_file 을 정한다: obstacle_3d:=false 면 3D 점구름 층을 뺀 local_costmap plugins, 아니면 none.yaml"""
+    chosen = os.path.join(algorithms_dir, 'none.yaml')
+    use_3d = LaunchConfiguration('obstacle_3d').perform(context).strip().lower() not in ('false', '0', 'no')
+    if not use_3d:
+        params_path = LaunchConfiguration('params_file').perform(context)
+        with open(params_path, encoding='utf-8') as base_file:
+            base = yaml.safe_load(base_file) or {}
+        local = (((base.get('local_costmap') or {}).get('local_costmap') or {}).get('ros__parameters') or {})
+        plugins = list(local.get('plugins') or [])
+        dropped = [name for name in plugins
+                   if any(key in str((local.get(name) or {}).get('plugin', '')).lower() for key in _POINT_CLOUD_LAYER_PLUGINS)]
+        if dropped:
+            kept = [name for name in plugins if name not in dropped]
+            override = {'local_costmap': {'local_costmap': {'ros__parameters': {'plugins': kept}}}}
+            fd, chosen = tempfile.mkstemp(prefix='nav2_obstacle_2d_', suffix='.yaml')
+            with os.fdopen(fd, 'w', encoding='utf-8') as out:
+                yaml.safe_dump(override, out)
+            print(f'[navigation_launch] obstacle_3d off: local costmap without {", ".join(dropped)} -> {kept}')
+    return [SetLaunchConfiguration('obstacle_params_file', chosen)]
+
+
 def generate_launch_description():
     # Get the launch directory
     bringup_dir = get_package_share_directory('tetra_navigation2')
@@ -180,6 +215,8 @@ def generate_launch_description():
     drop_params = algorithm_params('drop')
     # 속도별 정지 다각형 (speed_polygons_setup.py). 모델 YAML 의 forward_fast 를 속도 칸으로 나눈다
     speed_polygon_params = algorithm_params('speed_polygons')
+    # 2D 주행이면 3D 점구름 장애물 층을 뺀다 (_resolve_obstacle_params). controller_server 안의 local_costmap 에 들어간다
+    obstacle_params = algorithm_params('obstacle')
 
     stdout_linebuf_envvar = SetEnvironmentVariable(
         'RCUTILS_LOGGING_BUFFERED_STREAM', '1'
@@ -243,6 +280,10 @@ def generate_launch_description():
         description='Allow a short BackUp recovery and slow MPPI reversing (models with rear sensing only: h, mh, s)',
     )
 
+    declare_obstacle_3d_cmd = DeclareLaunchArgument(
+        'obstacle_3d', default_value='true',
+        description='Use 3D point cloud layers (STVL: Livox/RealSense) in the local costmap. 2D-map driving passes false',
+    )
     declare_drop_detection_cmd = DeclareLaunchArgument(
         'drop_detection', default_value=EnvironmentVariable('TETRA_DROP_DETECTION', default_value='false'),
         description='Stop at 10 cm+ steps up / drop-offs seen by the front depth camera (models h, mh; drop_detection_setup.py)',
@@ -267,7 +308,7 @@ def generate_launch_description():
                 output='screen',
                 respawn=use_respawn,
                 respawn_delay=2.0,
-                parameters=[configured_params, controller_params, reverse_params],
+                parameters=[configured_params, controller_params, reverse_params, obstacle_params],
                 arguments=['--ros-args', '--log-level', LaunchConfiguration('controller_log_level')],
                 remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
             ),
@@ -368,7 +409,7 @@ def generate_launch_description():
                 name='lifecycle_manager_navigation',
                 output='screen',
                 arguments=['--ros-args', '--log-level', log_level],
-                parameters=[{'autostart': autostart}, {'node_names': lifecycle_nodes}],
+                parameters=[{'autostart': autostart}, {'node_names': lifecycle_nodes}, {'bond_timeout': NAV2_BOND_TIMEOUT_S}],
             ),
         ],
     )
@@ -384,7 +425,7 @@ def generate_launch_description():
                         package='nav2_controller',
                         plugin='nav2_controller::ControllerServer',
                         name='controller_server',
-                        parameters=[configured_params, controller_params, reverse_params],
+                        parameters=[configured_params, controller_params, reverse_params, obstacle_params],
                         remappings=remappings + [('cmd_vel', 'cmd_vel_nav')],
                     ),
                     ComposableNode(
@@ -449,7 +490,7 @@ def generate_launch_description():
                         plugin='nav2_lifecycle_manager::LifecycleManager',
                         name='lifecycle_manager_navigation',
                         parameters=[
-                            {'autostart': autostart, 'node_names': lifecycle_nodes}
+                            {'autostart': autostart, 'node_names': lifecycle_nodes, 'bond_timeout': NAV2_BOND_TIMEOUT_S}
                         ],
                     ),
                 ],
@@ -477,6 +518,8 @@ def generate_launch_description():
     ld.add_action(declare_planner_cmd)
     ld.add_action(declare_reverse_driving_cmd)
     ld.add_action(declare_drop_detection_cmd)
+    ld.add_action(declare_obstacle_3d_cmd)
+    ld.add_action(OpaqueFunction(function=_resolve_obstacle_params, args=[os.path.join(bringup_dir, 'params', 'algorithms')]))
     ld.add_action(OpaqueFunction(
         function=_resolve_algorithm_params,
         args=[os.path.join(bringup_dir, 'params', 'algorithms')],

@@ -57,3 +57,37 @@ def test_mapping_and_localization_memory_modes():
 def test_unknown_sensor_is_rejected():
     with pytest.raises(RuntimeError):
         settings.sensor_profile('kinect')
+
+
+def test_livox_uses_the_values_checked_on_the_s_warehouse_recording():
+    # 2026-12-21 S 창고 녹화: 예전 값은 갱신 2.6 s·루프 0 번이라 도킹 자리가 1.34 m 어긋났다 (rtabmap_settings.py SENSOR_PROFILES 주석)
+    profile = settings.sensor_profile('livox')
+    arguments = _as_dict(settings.core_arguments(profile))
+    params = settings.node_parameters(profile, True, '/tmp/x.db', False)
+    assert float(arguments['Rtabmap/DetectionRate']) <= 1.0
+    assert arguments['RGBD/ProximityBySpace'] == 'true'
+    assert float(arguments['RGBD/LocalRadius']) >= 5.0
+    assert float(arguments['Icp/MaxTranslation']) >= 2.0
+    assert params['Grid/3D'] == 'false'
+    assert params['Grid/NormalsSegmentation'] == 'true'
+    assert float(params['Grid/MaxObstacleHeight']) <= 1.0
+
+
+def test_realsense_keeps_the_common_values():
+    profile = settings.sensor_profile('realsense')
+    arguments = _as_dict(settings.core_arguments(profile))
+    params = settings.node_parameters(profile, True, '/tmp/x.db', False)
+    assert arguments['Rtabmap/DetectionRate'] == '10.0'
+    assert arguments['Icp/MaxTranslation'] == '0.5'
+    assert 'RGBD/ProximityBySpace' not in arguments
+    assert (params['Grid/3D'], params['Grid/MaxObstacleHeight'], params['Mem/ReduceGraph']) == ('true', '2.0', 'true')
+
+
+@pytest.mark.parametrize('sensor', ['livox', 'realsense'])
+def test_each_argument_name_appears_once(sensor):
+    arguments = settings.core_arguments(settings.sensor_profile(sensor))
+    names = arguments[0::2]
+    assert len(names) == len(set(names))
+    # 덮어쓰기 묶음이 rtabmap 인자·노드 파라미터로 새지 않는다
+    params = settings.node_parameters(settings.sensor_profile(sensor), True, '/tmp/x.db', False)
+    assert 'arguments' not in names and 'parameters' not in params

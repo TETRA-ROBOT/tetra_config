@@ -43,6 +43,39 @@ def nav_params_for(robot_model: str) -> tuple:
     return fallback, f'navigation_{model}.yaml 이 없어 navigation_{FALLBACK_NAV_MODEL}.yaml 로 주행을 띄웁니다'
 
 
+def sick_fusion_nodes(mapping: bool, lidar_topic: str, scan_topic: str, map_yaml: str, use_sim_time: bool) -> list:
+    """use_sick:=true 일 때 RTAB-Map 둘레에 붙이는 노드 (tetra_util tetra_sick_fusion, tetra_grid_mapper).
+
+    - 위치 추정(ICP): Livox 점구름에 SICK 스캔을 붙인 /livox_sick/points 를 RTAB-Map 에 넣는다
+    - 지도: RTAB-Map 격자는 Livox 광선이 SICK 만 보는 낮은 물체를 지운다 (2026-12-21 S 창고: SICK 벽의 약 40 % 가 빈칸).
+      그래서 SICK 끼리 쌓은 2D 격자(매핑: tetra_grid_mapper, 위치 추정: 그때 합쳐 저장한 PGM)를 따로 두고 칸마다 합쳐 /map 으로 낸다.
+      RTAB-Map 의 /map·/rtabmap/get_map 은 이름을 바꿔 두고(아래 remappings) 합치는 노드가 예전 이름으로 낸다 → 관제·Nav2 는 그대로
+    """
+    common = {'use_sim_time': use_sim_time}
+    nodes = [Node(
+        package='tetra_sick_fusion', executable='cloud_merge', name='sick_cloud_merge', output='screen',
+        parameters=[{**common, 'cloud_topic': lidar_topic, 'scan_topic': scan_topic, 'output_topic': SICK_FUSED_CLOUD}],
+    )]
+    merge_params = {**common, 'primary_topic': RTABMAP_LIVOX_GRID, 'primary_get_map_service': RTABMAP_LIVOX_GET_MAP}
+    if mapping:
+        nodes.append(Node(
+            package='tetra_grid_mapper', executable='grid_mapper_node', name='sick_grid_mapper', output='screen',
+            parameters=[{**common, 'scan_topic': scan_topic, 'map_frame': 'map', 'base_frame': 'base_footprint'}],
+            remappings=[('map', '/sick_grid')],
+        ))
+        merge_params['secondary_topic'] = '/sick_grid'
+    else:
+        merge_params['static_map_yaml'] = map_yaml if os.path.isfile(map_yaml) else ''
+    nodes.append(Node(package='tetra_sick_fusion', executable='grid_merge', name='sick_grid_merge',
+                      output='screen', parameters=[merge_params]))
+    return nodes
+
+
+SICK_FUSED_CLOUD = '/livox_sick/points'
+RTABMAP_LIVOX_GRID = '/rtabmap/grid_livox'
+RTABMAP_LIVOX_GET_MAP = '/rtabmap/get_map_livox'
+
+
 def launch_setup(context, *args, **kwargs):
     use_sim_time_str = LaunchConfiguration('use_sim_time').perform(context).lower()
     use_sim_time = (use_sim_time_str == 'true')
@@ -79,6 +112,12 @@ def launch_setup(context, *args, **kwargs):
 
     rtabmap_arguments.extend(core_arguments(profile))
 
+    # SICK 을 같이 쓰는 것은 리복스일 때만 (RealSense 프로필은 근거리용이라 합치지 않는다)
+    use_sick = LaunchConfiguration('use_sick').perform(context).lower() == 'true' and sensor == 'livox'
+    rtabmap_remappings = [('scan_cloud', SICK_FUSED_CLOUD if use_sick else lidar_topic)]
+    if use_sick:
+        rtabmap_remappings += [('map', RTABMAP_LIVOX_GRID), ('/rtabmap/get_map', RTABMAP_LIVOX_GET_MAP)]
+
     # point_cloud_assembler 는 띄우지 않는다: rtabmap 이 lidar_topic 을 바로 받고 아무도 /cloud 를 내지 않아 경고만 남겼고,
     # 2026-12-07 14:07 끌 때 abort(SIGABRT)해 Ubuntu 오류 창(apport)이 키오스크 위에 떴다. 모아 쓰려면 tetra_rtabmap_mapping.launch.py 를 본다
 
@@ -89,9 +128,7 @@ def launch_setup(context, *args, **kwargs):
         # 값과 이유는 rtabmap_settings.py (오도메트리는 TF 의 EKF odom→base_footprint 로 받는다)
         parameters=[node_parameters(profile, mapping == 'true', db_path, use_sim_time)],
         arguments=rtabmap_arguments + ['--ros-args', '--log-level', 'WARN'],
-        remappings=[
-            ('scan_cloud', lidar_topic),
-        ],
+        remappings=rtabmap_remappings,
     )
 
     rtabmap_rviz2 = Node(
@@ -104,6 +141,10 @@ def launch_setup(context, *args, **kwargs):
     )
 
     actions = [rtabmap_slam]
+    if use_sick:
+        map_yaml = os.path.join(persistent_maps_dir, f'{db_name}.yaml')
+        actions += sick_fusion_nodes(mapping == 'true', lidar_topic, LaunchConfiguration('sick_scan_topic').perform(context),
+                                     map_yaml, use_sim_time)
 
     if mapping == 'false':
         # rtabmap 이 뜬 뒤 저장된 지도를 한 번 낸다. RViz 는 화면 없는 로봇에서 늘 띄우지 않는다 (rviz:=true 일 때만)
@@ -144,6 +185,9 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false', description='위치추정 때 RViz 를 띄운다'),
         DeclareLaunchArgument('mapping', default_value='true', description='true: mapping, false: localization'),
         DeclareLaunchArgument('db_name', default_value='rtabmap', description='Name of the .db file without extension'),
+        # 관제 관리자 설정 'SICK 2D 라이다도 같이 사용'(rtabmap_use_sick). 리복스일 때만 효과가 있다 (sick_fusion_nodes)
+        DeclareLaunchArgument('use_sick', default_value='false', description='true: SICK 2D 스캔을 위치 추정·지도에 같이 쓴다'),
+        DeclareLaunchArgument('sick_scan_topic', default_value='/scan_filtered', description='use_sick 일 때 쓸 2D 스캔'),
         OpaqueFunction(function=launch_setup),
     ])
 

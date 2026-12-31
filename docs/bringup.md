@@ -60,7 +60,7 @@
      그 구름(0.4 m 안쪽을 뺀 PassThrough)은 브링업 인자 `realsense_nav_cloud`(M·S 전용, 기본 false)일 때만 낸다 → 기본은 예전과 같이 STVL 입력이 없다.
      이유: M·S STVL 값(M 높이 0.03 m·지우는 절두체 0.03 m 부터, S 0.1 m, 둘 다 voxel_min_points 0)은 RealSense 로 시험한 적이 없고, M 카메라는 바닥 0.10 m 에서 1~1.5 m 바닥을 4~7° 로 스치며,
      원래 토픽은 MH 에서 도킹 충돌 검사를 멈췄다(아래). 켜려면 실기에서 바닥 오검출·도킹을 보고 MH 값(높이 0.1, voxel_min_points 2, min_z 0.4)으로 맞춘 뒤 `realsense_nav_cloud:=true`.
-     S 3D 브링업(3d_s)도 RealSense 가 나오므로 관제 3D 매핑이 리복스 대신 RealSense 를 고른다 (`mapping-3d.ts pickCloudSensor`). 리복스로 매핑하려면 `realsense_pointcloud:=false`.
+     S 3D 브링업(3d_s)도 RealSense 가 나온다. 관제 RTAB-Map 3D 매핑은 리복스가 있으면 리복스를 고른다 (2026-12-21, `mapping-3d.ts describeMapping3dEngine`. 예전에는 RealSense 를 골랐다). Cartographer 3D 는 여전히 RealSense 를 먼저 쓴다.
      M·S 는 컬러 스트림을 AprilTag 가 쓰지 않지만 rs_launch 기본값으로 이미 켜져 있어 더 켜는 스트림은 없다. M 은 카메라 자체가 새로 켜져 USB 3·CPU 부하(깊이 640x480@15 + 컬러)가 늘어난다 — 실기에서 본다.
      EDU 는 일부러 끔, SM 은 깊이 자체가 꺼짐, 3D 브링업은 MID360 을 쓴다.
    - **MH Nav2** (`navigation_mh.yaml`): 지역·전역 costmap 에 `stvl_layer`(SpatioTemporalVoxelLayer, 관측 realsense_cloud).
